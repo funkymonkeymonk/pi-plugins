@@ -1,0 +1,10 @@
+# Devenv
+.devenv/
+direnv/
+.devenv.flake.nix
+
+# Node
+node_modules/
+
+# Build outputs
+dist/

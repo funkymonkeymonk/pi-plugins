@@ -1,0 +1,27 @@
+{
+  "name": "pi-plugin-docs",
+  "version": "0.1.0",
+  "description": "Pi plugin for Diátaxis-style documentation management",
+  "keywords": ["pi-package"],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": ["dist", "src", "README.md"],
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "lint": "echo 'Lint not configured yet'",
+    "test": "vitest run src/**/*.test.ts",
+    "prepublishOnly": "npm run build"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "^0.75.0",
+    "@earendil-works/pi-ai": "^0.75.0",
+    "@earendil-works/pi-tui": "^0.75.0",
+    "typebox": "^1.1.0",
+    "typescript": "^5.6.0"
+  },
+  "pi": {
+    "extensions": ["./src/index.ts"]
+  }
+}

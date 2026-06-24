@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run Dagger CI pipeline
+        uses: dagger/dagger-for-github@v6
+        with:
+          version: "0.13.0"
+          verb: call
+          module: .
+          args: ci --source=.
+        env:
+          DAGGER_CLOUD_TOKEN: ${{ secrets.DAGGER_CLOUD_TOKEN }}
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run Dagger test pipeline
+        uses: dagger/dagger-for-github@v6
+        with:
+          version: "0.13.0"
+          verb: call
+          module: .
+          args: test --source=.
+        env:
+          DAGGER_CLOUD_TOKEN: ${{ secrets.DAGGER_CLOUD_TOKEN }}
+
+  typecheck:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run Dagger typecheck pipeline
+        uses: dagger/dagger-for-github@v6
+        with:
+          version: "0.13.0"
+          verb: call
+          module: .
+          args: typecheck --source=.
+        env:
+          DAGGER_CLOUD_TOKEN: ${{ secrets.DAGGER_CLOUD_TOKEN }}
