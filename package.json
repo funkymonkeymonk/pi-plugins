@@ -16,6 +16,7 @@
     "publish-packages": "changeset publish"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.5.1",
     "@changesets/cli": "^2.31.0",
     "@dagger.io/dagger": "^0.21.7",
     "typescript": "^5.6.0",

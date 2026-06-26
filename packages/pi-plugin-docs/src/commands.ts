@@ -1,7 +1,11 @@
-import { Container, matchesKey, Key, SelectList, Text, type SelectItem } from "@earendil-works/pi-tui";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { scanDocs, formatReviewReport, generateReorganizationPlan } from "./scanner.js";
-import { QUADRANT_INFO, type DiataxisQuadrant } from "./diataxis.js";
+import { Container, Key, matchesKey, Text } from "@earendil-works/pi-tui";
+import { type DiataxisQuadrant, QUADRANT_INFO } from "./diataxis.js";
+import {
+	formatReviewReport,
+	generateReorganizationPlan,
+	scanDocs,
+} from "./scanner.js";
 
 function resolveDocsDir(cwd: string, docsDir?: string): string {
 	if (docsDir) return docsDir;
@@ -29,85 +33,129 @@ export function registerDocsCommands(pi: ExtensionAPI, getCwd: () => string) {
 				return;
 			}
 
-			await ctx.ui.custom<void>((tui, theme, _kb, done) => {
-				const container = new Container();
-				const scoreColor = report.score >= 80 ? "success" : report.score >= 60 ? "warning" : "error";
+			await ctx.ui.custom<void>(
+				(tui, theme, _kb, done) => {
+					const container = new Container();
+					const scoreColor =
+						report.score >= 80
+							? "success"
+							: report.score >= 60
+								? "warning"
+								: "error";
 
-				container.addChild(new Text(theme.fg("accent", theme.bold("Documentation Review")), 1, 1));
-				container.addChild(
-					new Text(
-						theme.fg("muted", "Score: ") + theme.fg(scoreColor, `${report.score}/100`) +
-							theme.fg("dim", ` | ${report.totalFiles} files | ${report.totalWords.toLocaleString()} words`),
-						2,
-						0,
-					),
-				);
-				container.addChild(new Text("", 0, 0));
-
-				// Quadrant counts
-				container.addChild(new Text(theme.fg("accent", "Quadrants:"), 2, 0));
-				for (const [q, count] of Object.entries(report.quadrantCounts)) {
-					if (q === "unknown") {
-						container.addChild(new Text(theme.fg("dim", `  ❓ unknown: ${count}`), 4, 0));
-					} else {
-						const info = QUADRANT_INFO[q as DiataxisQuadrant];
-						container.addChild(
-							new Text(theme.fg(info.color as any, `  ${info.label}: ${count}`), 4, 0),
-						);
-					}
-				}
-				container.addChild(new Text("", 0, 0));
-
-				// Gaps
-				if (report.gaps.length > 0) {
-					container.addChild(new Text(theme.fg("accent", "Gaps:"), 2, 0));
-					for (const gap of report.gaps) {
-						const icon = gap.priority === "high" ? "🔴" : gap.priority === "medium" ? "🟡" : "🟢";
-						const info = QUADRANT_INFO[gap.quadrant];
-						container.addChild(
-							new Text(theme.fg("text", `  ${icon} ${info.label}: ${gap.message}`), 4, 0),
-						);
-					}
+					container.addChild(
+						new Text(
+							theme.fg("accent", theme.bold("Documentation Review")),
+							1,
+							1,
+						),
+					);
+					container.addChild(
+						new Text(
+							theme.fg("muted", "Score: ") +
+								theme.fg(scoreColor, `${report.score}/100`) +
+								theme.fg(
+									"dim",
+									` | ${report.totalFiles} files | ${report.totalWords.toLocaleString()} words`,
+								),
+							2,
+							0,
+						),
+					);
 					container.addChild(new Text("", 0, 0));
-				}
 
-				// Issues
-				const seriousIssues = report.issues.filter((i) => i.severity !== "info");
-				if (seriousIssues.length > 0) {
-					container.addChild(new Text(theme.fg("accent", "Issues:"), 2, 0));
-					for (const issue of seriousIssues.slice(0, 10)) {
-						const icon = issue.severity === "error" ? "❌" : "⚠️";
-						container.addChild(
-							new Text(theme.fg("text", `  ${icon} ${issue.message}`), 4, 0),
-						);
-					}
-					if (seriousIssues.length > 10) {
-						container.addChild(
-							new Text(theme.fg("dim", `  ... and ${seriousIssues.length - 10} more`), 4, 0),
-						);
-					}
-					container.addChild(new Text("", 0, 0));
-				}
-
-				container.addChild(new Text(theme.fg("dim", "Press Esc to close"), 1, 0));
-
-				return {
-					render: (w) => container.render(w),
-					invalidate: () => container.invalidate(),
-					handleInput: (data) => {
-						if (matchesKey(data, Key.escape) || matchesKey(data, "ctrl+c")) {
-							done();
+					// Quadrant counts
+					container.addChild(new Text(theme.fg("accent", "Quadrants:"), 2, 0));
+					for (const [q, count] of Object.entries(report.quadrantCounts)) {
+						if (q === "unknown") {
+							container.addChild(
+								new Text(theme.fg("dim", `  ❓ unknown: ${count}`), 4, 0),
+							);
+						} else {
+							const info = QUADRANT_INFO[q as DiataxisQuadrant];
+							container.addChild(
+								new Text(
+									theme.fg(info.color, `  ${info.label}: ${count}`),
+									4,
+									0,
+								),
+							);
 						}
-					},
-				};
-			}, {
-				overlay: true,
-				overlayOptions: {
-					anchor: "center",
-					width: "90%",
-					maxHeight: "90%",
+					}
+					container.addChild(new Text("", 0, 0));
+
+					// Gaps
+					if (report.gaps.length > 0) {
+						container.addChild(new Text(theme.fg("accent", "Gaps:"), 2, 0));
+						for (const gap of report.gaps) {
+							const icon =
+								gap.priority === "high"
+									? "🔴"
+									: gap.priority === "medium"
+										? "🟡"
+										: "🟢";
+							const info = QUADRANT_INFO[gap.quadrant];
+							container.addChild(
+								new Text(
+									theme.fg("text", `  ${icon} ${info.label}: ${gap.message}`),
+									4,
+									0,
+								),
+							);
+						}
+						container.addChild(new Text("", 0, 0));
+					}
+
+					// Issues
+					const seriousIssues = report.issues.filter(
+						(i) => i.severity !== "info",
+					);
+					if (seriousIssues.length > 0) {
+						container.addChild(new Text(theme.fg("accent", "Issues:"), 2, 0));
+						for (const issue of seriousIssues.slice(0, 10)) {
+							const icon = issue.severity === "error" ? "❌" : "⚠️";
+							container.addChild(
+								new Text(theme.fg("text", `  ${icon} ${issue.message}`), 4, 0),
+							);
+						}
+						if (seriousIssues.length > 10) {
+							container.addChild(
+								new Text(
+									theme.fg(
+										"dim",
+										`  ... and ${seriousIssues.length - 10} more`,
+									),
+									4,
+									0,
+								),
+							);
+						}
+						container.addChild(new Text("", 0, 0));
+					}
+
+					container.addChild(
+						new Text(theme.fg("dim", "Press Esc to close"), 1, 0),
+					);
+
+					return {
+						render: (w) => container.render(w),
+						invalidate: () => container.invalidate(),
+						handleInput: (data) => {
+							if (matchesKey(data, Key.escape) || matchesKey(data, "ctrl+c")) {
+								done();
+							}
+						},
+					};
 				},
-			});
+				{
+					overlay: true,
+					overlayOptions: {
+						anchor: "center",
+						width: "90%",
+						maxHeight: "90%",
+					},
+				},
+			);
 		},
 	});
 
@@ -127,10 +175,18 @@ export function registerDocsCommands(pi: ExtensionAPI, getCwd: () => string) {
 
 			let changes = "";
 			try {
-				changes = execSync(`jj diff --from ${branch} --to @ --stat`, { cwd, encoding: "utf-8", timeout: 10000 });
+				changes = execSync(`jj diff --from ${branch} --to @ --stat`, {
+					cwd,
+					encoding: "utf-8",
+					timeout: 10000,
+				});
 			} catch {
 				try {
-					changes = execSync(`git diff --stat ${branch}...HEAD`, { cwd, encoding: "utf-8", timeout: 10000 });
+					changes = execSync(`git diff --stat ${branch}...HEAD`, {
+						cwd,
+						encoding: "utf-8",
+						timeout: 10000,
+					});
 				} catch {
 					ctx.ui.notify(`Could not get changes for ${branch}`, "error");
 					return;
@@ -186,7 +242,9 @@ export function registerDocsCommands(pi: ExtensionAPI, getCwd: () => string) {
 
 			if (!ctx.hasUI) {
 				console.log("Reorganization Plan:");
-				console.log(`Standard structure: ${plan.hasStandardStructure ? "yes" : "no"}`);
+				console.log(
+					`Standard structure: ${plan.hasStandardStructure ? "yes" : "no"}`,
+				);
 				console.log(`Moves: ${plan.moves.length}`);
 				console.log(`New files: ${plan.newFiles.length}`);
 				for (const move of plan.moves) {
@@ -196,64 +254,100 @@ export function registerDocsCommands(pi: ExtensionAPI, getCwd: () => string) {
 			}
 
 			// Show plan with option to apply
-			const apply = await ctx.ui.custom<boolean>((_tui, theme, _kb, done) => {
-				const container = new Container();
-				container.addChild(new Text(theme.fg("accent", theme.bold("Reorganize Documentation")), 1, 1));
-				container.addChild(
-					new Text(
-						theme.fg("muted", `Directory: ${docsDir} | Current score: ${plan.report.score}/100`),
-						2,
-						0,
-					),
-				);
-				container.addChild(new Text("", 0, 0));
-
-				if (plan.moves.length > 0) {
-					container.addChild(new Text(theme.fg("accent", "Proposed Moves:"), 2, 0));
-					for (const move of plan.moves.slice(0, 10)) {
-						container.addChild(
-							new Text(theme.fg("text", `  ${move.from} → ${move.to}`), 4, 0),
-						);
-					}
-					if (plan.moves.length > 10) {
-						container.addChild(
-							new Text(theme.fg("dim", `  ... and ${plan.moves.length - 10} more`), 4, 0),
-						);
-					}
+			const apply = await ctx.ui.custom<boolean>(
+				(_tui, theme, _kb, done) => {
+					const container = new Container();
+					container.addChild(
+						new Text(
+							theme.fg("accent", theme.bold("Reorganize Documentation")),
+							1,
+							1,
+						),
+					);
+					container.addChild(
+						new Text(
+							theme.fg(
+								"muted",
+								`Directory: ${docsDir} | Current score: ${plan.report.score}/100`,
+							),
+							2,
+							0,
+						),
+					);
 					container.addChild(new Text("", 0, 0));
-				}
 
-				if (plan.newFiles.length > 0) {
-					container.addChild(new Text(theme.fg("accent", "New Landing Pages:"), 2, 0));
-					for (const f of plan.newFiles) {
+					if (plan.moves.length > 0) {
 						container.addChild(
-							new Text(theme.fg("text", `  ${f.path} (${QUADRANT_INFO[f.quadrant].label})`), 4, 0),
+							new Text(theme.fg("accent", "Proposed Moves:"), 2, 0),
 						);
-					}
-					container.addChild(new Text("", 0, 0));
-				}
-
-				container.addChild(new Text(theme.fg("warning", "Press Enter to apply, Esc to cancel"), 1, 0));
-
-				return {
-					render: (w) => container.render(w),
-					invalidate: () => container.invalidate(),
-					handleInput: (data) => {
-						if (matchesKey(data, Key.escape) || matchesKey(data, "ctrl+c")) {
-							done(false);
-						} else if (matchesKey(data, Key.enter) || matchesKey(data, "return")) {
-							done(true);
+						for (const move of plan.moves.slice(0, 10)) {
+							container.addChild(
+								new Text(theme.fg("text", `  ${move.from} → ${move.to}`), 4, 0),
+							);
 						}
-					},
-				};
-			}, {
-				overlay: true,
-				overlayOptions: {
-					anchor: "center",
-					width: "80%",
-					maxHeight: "80%",
+						if (plan.moves.length > 10) {
+							container.addChild(
+								new Text(
+									theme.fg("dim", `  ... and ${plan.moves.length - 10} more`),
+									4,
+									0,
+								),
+							);
+						}
+						container.addChild(new Text("", 0, 0));
+					}
+
+					if (plan.newFiles.length > 0) {
+						container.addChild(
+							new Text(theme.fg("accent", "New Landing Pages:"), 2, 0),
+						);
+						for (const f of plan.newFiles) {
+							container.addChild(
+								new Text(
+									theme.fg(
+										"text",
+										`  ${f.path} (${QUADRANT_INFO[f.quadrant].label})`,
+									),
+									4,
+									0,
+								),
+							);
+						}
+						container.addChild(new Text("", 0, 0));
+					}
+
+					container.addChild(
+						new Text(
+							theme.fg("warning", "Press Enter to apply, Esc to cancel"),
+							1,
+							0,
+						),
+					);
+
+					return {
+						render: (w) => container.render(w),
+						invalidate: () => container.invalidate(),
+						handleInput: (data) => {
+							if (matchesKey(data, Key.escape) || matchesKey(data, "ctrl+c")) {
+								done(false);
+							} else if (
+								matchesKey(data, Key.enter) ||
+								matchesKey(data, "return")
+							) {
+								done(true);
+							}
+						},
+					};
 				},
-			});
+				{
+					overlay: true,
+					overlayOptions: {
+						anchor: "center",
+						width: "80%",
+						maxHeight: "80%",
+					},
+				},
+			);
 
 			if (!apply) {
 				ctx.ui.notify("Reorganization cancelled", "info");
@@ -285,7 +379,10 @@ export function registerDocsCommands(pi: ExtensionAPI, getCwd: () => string) {
 				}
 			}
 
-			ctx.ui.notify(`Reorganization complete: ${plan.moves.length} moves, ${plan.newFiles.length} new files`, "info");
+			ctx.ui.notify(
+				`Reorganization complete: ${plan.moves.length} moves, ${plan.newFiles.length} new files`,
+				"info",
+			);
 		},
 	});
 }

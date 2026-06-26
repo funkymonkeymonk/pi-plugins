@@ -1,16 +1,16 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { execSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { describe, expect, it } from "vitest";
 import {
-	VcsError,
-	formatSnapshot,
-	detectVcs,
-	hasVcs,
 	captureSnapshot,
-	restoreRevision,
 	createFork,
+	detectVcs,
+	formatSnapshot,
+	hasVcs,
+	restoreRevision,
+	VcsError,
 } from "./vcs.js";
 
 function createTempDir(): string {
@@ -19,7 +19,10 @@ function createTempDir(): string {
 
 function initGitRepo(dir: string) {
 	execSync("git init", { cwd: dir, stdio: "ignore" });
-	execSync("git config user.email 'test@test.com'", { cwd: dir, stdio: "ignore" });
+	execSync("git config user.email 'test@test.com'", {
+		cwd: dir,
+		stdio: "ignore",
+	});
 	execSync("git config user.name 'Test User'", { cwd: dir, stdio: "ignore" });
 	writeFileSync(join(dir, "file.txt"), "hello");
 	execSync("git add .", { cwd: dir, stdio: "ignore" });
@@ -168,10 +171,19 @@ describe("vcs", () => {
 			const dir = createTempDir();
 			initGitRepo(dir);
 			writeFileSync(join(dir, "file.txt"), "change1");
-			execSync("git add . && git commit -m 'second'", { cwd: dir, stdio: "ignore" });
-			const firstCommit = execSync("git rev-list --max-parents=0 HEAD", { cwd: dir, encoding: "utf-8" }).trim();
+			execSync("git add . && git commit -m 'second'", {
+				cwd: dir,
+				stdio: "ignore",
+			});
+			const firstCommit = execSync("git rev-list --max-parents=0 HEAD", {
+				cwd: dir,
+				encoding: "utf-8",
+			}).trim();
 			restoreRevision(dir, firstCommit);
-			const currentCommit = execSync("git rev-parse HEAD", { cwd: dir, encoding: "utf-8" }).trim();
+			const currentCommit = execSync("git rev-parse HEAD", {
+				cwd: dir,
+				encoding: "utf-8",
+			}).trim();
 			expect(currentCommit).toBe(firstCommit);
 			rmSync(dir, { recursive: true, force: true });
 		});

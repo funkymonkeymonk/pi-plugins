@@ -1,20 +1,43 @@
-import { matchesKey, Key, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
-import type { TUI } from "@earendil-works/pi-tui";
 import type { Theme } from "@earendil-works/pi-coding-agent";
+import type { TUI } from "@earendil-works/pi-tui";
+import {
+	Key,
+	matchesKey,
+	truncateToWidth,
+	visibleWidth,
+} from "@earendil-works/pi-tui";
 import type { YakNode, YakRepo } from "../types.js";
 
-interface FlatLine {
-	type: "repo" | "yak";
-	repo: YakRepo;
-	yak?: YakNode;
-	depth: number;
-	isLast: boolean;
-	ancestorPrefixes: boolean[];
-}
+type FlatLine =
+	| {
+			type: "repo";
+			repo: YakRepo;
+			depth: number;
+			isLast: boolean;
+			ancestorPrefixes: boolean[];
+	  }
+	| {
+			type: "yak";
+			repo: YakRepo;
+			yak: YakNode;
+			depth: number;
+			isLast: boolean;
+			ancestorPrefixes: boolean[];
+	  };
 
-function flattenRepo(repo: YakRepo, yaks: YakNode[], ancestorPrefixes: boolean[] = []): FlatLine[] {
+function flattenRepo(
+	repo: YakRepo,
+	yaks: YakNode[],
+	ancestorPrefixes: boolean[] = [],
+): FlatLine[] {
 	const lines: FlatLine[] = [];
-	lines.push({ type: "repo", repo, depth: 0, isLast: false, ancestorPrefixes: [] });
+	lines.push({
+		type: "repo",
+		repo,
+		depth: 0,
+		isLast: false,
+		ancestorPrefixes: [],
+	});
 
 	function walk(nodes: YakNode[], depth: number, prefixes: boolean[]): void {
 		for (let i = 0; i < nodes.length; i++) {
@@ -164,7 +187,7 @@ export class YaksTreeComponent {
 		if (matchesKey(data, Key.enter) || matchesKey(data, "return")) {
 			const line = this.flatLines[this.cursor];
 			if (line?.type === "yak" && this.onAction) {
-				this.onAction("select", line.repo.path, line.yak!.name);
+				this.onAction("select", line.repo.path, line.yak?.name);
 			}
 			return;
 		}
@@ -173,14 +196,14 @@ export class YaksTreeComponent {
 		if (data === "s" || data === "S") {
 			const line = this.flatLines[this.cursor];
 			if (line?.type === "yak" && this.onAction) {
-				this.onAction("start", line.repo.path, line.yak!.name);
+				this.onAction("start", line.repo.path, line.yak?.name);
 			}
 			return;
 		}
 		if (data === "d" || data === "D") {
 			const line = this.flatLines[this.cursor];
 			if (line?.type === "yak" && this.onAction) {
-				this.onAction("done", line.repo.path, line.yak!.name);
+				this.onAction("done", line.repo.path, line.yak?.name);
 			}
 			return;
 		}
@@ -196,7 +219,11 @@ export class YaksTreeComponent {
 	}
 
 	render(width: number): string[] {
-		if (this.cachedWidth === width && this.cachedVersion === this.version && this.cachedLines) {
+		if (
+			this.cachedWidth === width &&
+			this.cachedVersion === this.version &&
+			this.cachedLines
+		) {
 			return this.cachedLines;
 		}
 
@@ -214,7 +241,12 @@ export class YaksTreeComponent {
 		if (this.flatLines.length === 0) {
 			lines.push("");
 			lines.push(truncateToWidth(`  ${th.fg("dim", "No yaks found.")}`, width));
-			lines.push(truncateToWidth(`  ${th.fg("dim", "Run yak_add to create one.")}`, width));
+			lines.push(
+				truncateToWidth(
+					`  ${th.fg("dim", "Run yak_add to create one.")}`,
+					width,
+				),
+			);
 		} else {
 			const visibleLines = this.flatLines.slice(
 				this.scrollOffset,
@@ -225,7 +257,9 @@ export class YaksTreeComponent {
 				const line = visibleLines[i];
 				const absoluteIndex = this.scrollOffset + i;
 				const isSelected = absoluteIndex === this.cursor;
-				lines.push(truncateToWidth(this.renderLine(line, width - 2, isSelected), width));
+				lines.push(
+					truncateToWidth(this.renderLine(line, width - 2, isSelected), width),
+				);
 			}
 
 			// Pad to maxVisibleLines if needed
@@ -240,8 +274,10 @@ export class YaksTreeComponent {
 		lines.push(truncateToWidth(detailLine, width));
 
 		// Help
-		const help =
-			th.fg("dim", "↑↓ navigate • enter select • s start • d done • r refresh • esc close");
+		const help = th.fg(
+			"dim",
+			"↑↓ navigate • enter select • s start • d done • r refresh • esc close",
+		);
 		lines.push(truncateToWidth(help, width));
 
 		this.cachedLines = lines;
@@ -250,7 +286,11 @@ export class YaksTreeComponent {
 		return lines;
 	}
 
-	private renderLine(line: FlatLine, width: number, isSelected: boolean): string {
+	private renderLine(
+		line: FlatLine,
+		width: number,
+		isSelected: boolean,
+	): string {
 		const th = this.theme;
 		const selPrefix = isSelected ? th.fg("accent", "> ") : "  ";
 
@@ -259,11 +299,13 @@ export class YaksTreeComponent {
 			return `${selPrefix}${text}`;
 		}
 
-		const yak = line.yak!;
+		if (!line.yak) return `${selPrefix}${th.fg("dim", "?")}`;
+		const yak = line.yak;
 		const prefix = this.buildTreePrefix(line);
 		const sym = stateSymbol(yak.state);
 		const colorFn = stateColor(th, yak.state);
-		const name = yak.state === "done" ? th.fg("dim", yak.name) : th.fg("text", yak.name);
+		const name =
+			yak.state === "done" ? th.fg("dim", yak.name) : th.fg("text", yak.name);
 		const tags = yak.tags?.length ? th.fg("dim", ` ${yak.tags.join(" ")}`) : "";
 		const text = `${prefix}${colorFn(sym)} ${name}${tags}`;
 		return `${selPrefix}${text}`;
@@ -284,15 +326,22 @@ export class YaksTreeComponent {
 	private renderDetail(width: number): string {
 		const th = this.theme;
 		const line = this.flatLines[this.cursor];
-		if (!line) return "  " + th.fg("dim", "No selection");
+		if (!line) return `  ${th.fg("dim", "No selection")}`;
 
 		if (line.type === "repo") {
 			return `  ${th.fg("accent", line.repo.name)} ${th.fg("dim", line.repo.path)}`;
 		}
 
-		const yak = line.yak!;
+		if (!line.yak) return `  ${th.fg("dim", "?")}`;
+		const yak = line.yak;
 		const state = th.fg(
-			yak.state === "done" ? "dim" : yak.state === "wip" ? "success" : yak.state === "blocked" ? "warning" : "muted",
+			yak.state === "done"
+				? "dim"
+				: yak.state === "wip"
+					? "success"
+					: yak.state === "blocked"
+						? "warning"
+						: "muted",
 			yak.state,
 		);
 		let text = `  ${th.fg("accent", yak.name)} [${state}]`;
@@ -300,8 +349,10 @@ export class YaksTreeComponent {
 			text += ` ${th.fg("dim", yak.tags.join(" "))}`;
 		}
 		if (yak.context) {
-			const ctxPreview = yak.context.replace(/\n/g, " ").slice(0, Math.max(0, width - visibleWidth(text) - 4));
-			if (ctxPreview) text += ` ${th.fg("dim", "| " + ctxPreview)}`;
+			const ctxPreview = yak.context
+				.replace(/\n/g, " ")
+				.slice(0, Math.max(0, width - visibleWidth(text) - 4));
+			if (ctxPreview) text += ` ${th.fg("dim", `| ${ctxPreview}`)}`;
 		}
 		return text;
 	}

@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { EventEmitter } from "node:events";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	DevenvError,
 	devenvInfo,
@@ -52,7 +52,10 @@ function mockSpawnENOENT() {
 	return vi.mocked(spawn).mockImplementation(() => {
 		const emitter = new EventEmitter();
 		process.nextTick(() => {
-			(emitter as any).emit("error", Object.assign(new Error("ENOENT"), { code: "ENOENT" }));
+			(emitter as any).emit(
+				"error",
+				Object.assign(new Error("ENOENT"), { code: "ENOENT" }),
+			);
 		});
 		return Object.assign(emitter, {
 			stdout: new EventEmitter(),
@@ -90,7 +93,10 @@ describe("devenv", () => {
 			expect(spawn).toHaveBeenCalledWith(
 				"devenv",
 				["info"],
-				expect.objectContaining({ cwd: "/project", env: expect.objectContaining({ NO_COLOR: "1" }) }),
+				expect.objectContaining({
+					cwd: "/project",
+					env: expect.objectContaining({ NO_COLOR: "1" }),
+				}),
 			);
 		});
 
@@ -105,7 +111,11 @@ describe("devenv", () => {
 			mockSpawnSuccess("task1\ntask2");
 			const result = await devenvTasksList("/project");
 			expect(result).toBe("task1\ntask2");
-			expect(spawn).toHaveBeenCalledWith("devenv", ["tasks", "list"], expect.anything());
+			expect(spawn).toHaveBeenCalledWith(
+				"devenv",
+				["tasks", "list"],
+				expect.anything(),
+			);
 		});
 	});
 

@@ -1,6 +1,13 @@
-import { Container, matchesKey, Key, SelectList, Text, type SelectItem } from "@earendil-works/pi-tui";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { devenvTasksList, devenvTasksRun, devenvInfo } from "./devenv.js";
+import {
+	Container,
+	Key,
+	matchesKey,
+	type SelectItem,
+	SelectList,
+	Text,
+} from "@earendil-works/pi-tui";
+import { devenvInfo, devenvTasksList, devenvTasksRun } from "./devenv.js";
 import type { DevenvProject } from "./types.js";
 
 interface TaskInfo {
@@ -64,8 +71,12 @@ export function registerCommands(
 
 			// Parse optional flags from args
 			const argParts = args.trim().split(/\s+/).filter(Boolean);
-			let excludeFromContext = argParts.includes("--exclude") || argParts.includes("-x");
-			let filterQuery = argParts.filter((a) => !a.startsWith("-")).join(" ").trim();
+			let excludeFromContext =
+				argParts.includes("--exclude") || argParts.includes("-x");
+			const filterQuery = argParts
+				.filter((a) => !a.startsWith("-"))
+				.join(" ")
+				.trim();
 
 			// Fetch tasks
 			let tasks: TaskInfo[];
@@ -108,77 +119,88 @@ export function registerCommands(
 			let selectedTask: string | null = null;
 			let selectedExclude = excludeFromContext;
 
-			await ctx.ui.custom<void>((_tui, theme, _kb, done) => {
-				const container = new Container();
+			await ctx.ui.custom<void>(
+				(_tui, theme, _kb, done) => {
+					const container = new Container();
 
-				// Header
-				container.addChild(new Text(theme.fg("accent", theme.bold("Devenv Tasks")), 1, 1));
-				container.addChild(
-					new Text(
-						theme.fg("muted", `Project: ${projectPath.split("/").pop() || projectPath}  |  `) +
-							(selectedExclude
-								? theme.fg("warning", "⦿ excluded from context")
-								: theme.fg("success", "◉ included in context")),
-					2,
-					0,
-				),
-				);
-				container.addChild(new Text("", 0, 0));
+					// Header
+					container.addChild(
+						new Text(theme.fg("accent", theme.bold("Devenv Tasks")), 1, 1),
+					);
+					container.addChild(
+						new Text(
+							theme.fg(
+								"muted",
+								`Project: ${projectPath.split("/").pop() || projectPath}  |  `,
+							) +
+								(selectedExclude
+									? theme.fg("warning", "⦿ excluded from context")
+									: theme.fg("success", "◉ included in context")),
+							2,
+							0,
+						),
+					);
+					container.addChild(new Text("", 0, 0));
 
-				const items: SelectItem[] = tasks.map((t) => ({
-					value: t.name,
-					label: "  ".repeat(t.depth) + t.name,
-					description: descriptions.get(t.name) || undefined,
-				}));
+					const items: SelectItem[] = tasks.map((t) => ({
+						value: t.name,
+						label: "  ".repeat(t.depth) + t.name,
+						description: descriptions.get(t.name) || undefined,
+					}));
 
-				const list = new SelectList(items, Math.min(items.length, 15), {
-					selectedPrefix: (t) => theme.fg("accent", t),
-					selectedText: (t) => theme.fg("accent", t),
-					description: (t) => theme.fg("muted", t),
-					scrollInfo: (t) => theme.fg("muted", t),
-					noMatch: (t) => theme.fg("dim", t),
-				});
+					const list = new SelectList(items, Math.min(items.length, 15), {
+						selectedPrefix: (t) => theme.fg("accent", t),
+						selectedText: (t) => theme.fg("accent", t),
+						description: (t) => theme.fg("muted", t),
+						scrollInfo: (t) => theme.fg("muted", t),
+						noMatch: (t) => theme.fg("dim", t),
+					});
 
-				// CRITICAL: synchronous callback — just capture and close
-				list.onSelect = (item) => {
-					selectedTask = item.value;
-					selectedExclude = excludeFromContext;
-					done();
-				};
-				list.onCancel = () => done();
+					// CRITICAL: synchronous callback — just capture and close
+					list.onSelect = (item) => {
+						selectedTask = item.value;
+						selectedExclude = excludeFromContext;
+						done();
+					};
+					list.onCancel = () => done();
 
-				container.addChild(list);
-				container.addChild(new Text("", 0, 0));
-				container.addChild(
-					new Text(
-						theme.fg("dim", "↑↓ navigate • enter run • x toggle context • esc cancel"),
-						1,
-						0,
-					),
-				);
+					container.addChild(list);
+					container.addChild(new Text("", 0, 0));
+					container.addChild(
+						new Text(
+							theme.fg(
+								"dim",
+								"↑↓ navigate • enter run • x toggle context • esc cancel",
+							),
+							1,
+							0,
+						),
+					);
 
-				return {
-					render: (w) => container.render(w),
-					invalidate: () => container.invalidate(),
-					handleInput: (data) => {
-						if (matchesKey(data, Key.escape) || matchesKey(data, "ctrl+c")) {
-							done();
-						} else if (data === "x" || data === "X") {
-							excludeFromContext = !excludeFromContext;
-							container.invalidate();
-						} else {
-							list.handleInput?.(data);
-						}
-					},
-				};
-			}, {
-				overlay: true,
-				overlayOptions: {
-					anchor: "center",
-					width: "80%",
-					maxHeight: "80%",
+					return {
+						render: (w) => container.render(w),
+						invalidate: () => container.invalidate(),
+						handleInput: (data) => {
+							if (matchesKey(data, Key.escape) || matchesKey(data, "ctrl+c")) {
+								done();
+							} else if (data === "x" || data === "X") {
+								excludeFromContext = !excludeFromContext;
+								container.invalidate();
+							} else {
+								list.handleInput?.(data);
+							}
+						},
+					};
 				},
-			});
+				{
+					overlay: true,
+					overlayOptions: {
+						anchor: "center",
+						width: "80%",
+						maxHeight: "80%",
+					},
+				},
+			);
 
 			// Overlay is closed — now execute
 			if (selectedTask) {
@@ -200,10 +222,11 @@ async function runTask(
 		ctx.ui.notify(`Running: ${taskName}…`, "info");
 		try {
 			const output = await devenvTasksRun(projectPath, taskName);
-			const lastLine = output
-				.split("\n")
-				.filter((l: string) => l.trim())
-				.pop() || "done";
+			const lastLine =
+				output
+					.split("\n")
+					.filter((l: string) => l.trim())
+					.pop() || "done";
 			ctx.ui.notify(`✓ ${taskName}: ${lastLine.slice(0, 80)}`, "success");
 		} catch (e: any) {
 			ctx.ui.notify(`✗ ${taskName}: ${e.message}`, "error");
@@ -215,5 +238,7 @@ async function runTask(
 	// The LLM sees the message, invokes devenv_tasks_run, and output streams
 	// into the conversation exactly like a shell tool call.
 	ctx.ui.notify(`Queueing task: ${taskName}`, "info");
-	pi.sendUserMessage(`Run devenv task "${taskName}"`, { deliverAs: "followUp" });
+	pi.sendUserMessage(`Run devenv task "${taskName}"`, {
+		deliverAs: "followUp",
+	});
 }

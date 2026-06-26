@@ -1,17 +1,41 @@
-import { readFileSync, readdirSync, statSync } from "node:fs";
-import { join, relative, extname, basename, dirname } from "node:path";
-import type { DocFile, DocClassification, DocReviewReport, DocGap, DocIssue } from "./types.js";
-import { QUADRANT_INFO, type DiataxisQuadrant, ANTI_PATTERNS } from "./diataxis.js";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { basename, extname, join, relative } from "node:path";
+import {
+	ANTI_PATTERNS,
+	type DiataxisQuadrant,
+	QUADRANT_INFO,
+} from "./diataxis.js";
+import type {
+	DocClassification,
+	DocFile,
+	DocGap,
+	DocIssue,
+	DocReviewReport,
+} from "./types.js";
 
 const DOC_EXTENSIONS = [".md", ".mdx", ".rst", ".txt"];
-const SKIP_DIRS = ["node_modules", ".git", ".jj", "__pycache__", ".venv", "venv", "dist", "build", "target"];
-const MAX_LIST_ITEMS = 7;
+const SKIP_DIRS = [
+	"node_modules",
+	".git",
+	".jj",
+	"__pycache__",
+	".venv",
+	"venv",
+	"dist",
+	"build",
+	"target",
+];
+const _MAX_LIST_ITEMS = 7;
 
 function isDocFile(path: string): boolean {
 	return DOC_EXTENSIONS.includes(extname(path).toLowerCase());
 }
 
-function walkDir(dir: string, baseDir: string, files: DocFile[] = []): DocFile[] {
+function walkDir(
+	dir: string,
+	baseDir: string,
+	files: DocFile[] = [],
+): DocFile[] {
 	for (const entry of readdirSync(dir)) {
 		const path = join(dir, entry);
 		const rel = relative(baseDir, path);
@@ -38,101 +62,220 @@ function walkDir(dir: string, baseDir: string, files: DocFile[] = []): DocFile[]
 function detectQuadrantFromPath(relPath: string): DiataxisQuadrant | undefined {
 	const lower = relPath.toLowerCase();
 	if (lower.includes("tutorial")) return "tutorial";
-	if (lower.includes("how-to") || lower.includes("howto") || lower.includes("how_to")) return "howto";
-	if (lower.includes("reference") || lower.includes("api") || lower.includes("ref")) return "reference";
-	if (lower.includes("explanation") || lower.includes("explain") || lower.includes("concept")) return "explanation";
+	if (
+		lower.includes("how-to") ||
+		lower.includes("howto") ||
+		lower.includes("how_to")
+	)
+		return "howto";
+	if (
+		lower.includes("reference") ||
+		lower.includes("api") ||
+		lower.includes("ref")
+	)
+		return "reference";
+	if (
+		lower.includes("explanation") ||
+		lower.includes("explain") ||
+		lower.includes("concept")
+	)
+		return "explanation";
 	return undefined;
 }
 
 /**
  * Deep content classification using Diátaxis principles.
  */
-function classifyByContent(content: string): { quadrant: DiataxisQuadrant | "unknown"; confidence: number; reason: string } {
-	const lower = content.toLowerCase();
+function classifyByContent(content: string): {
+	quadrant: DiataxisQuadrant | "unknown";
+	confidence: number;
+	reason: string;
+} {
+	const _lower = content.toLowerCase();
 	const lines = content.split("\n");
 	const firstHeading = lines.find((l) => l.match(/^#+\s+/)) || "";
 
 	// Explicit labels (highest confidence)
-	if (/^#+\s*(tutorial|getting started|quick start|lesson|beginner)/im.test(firstHeading)) {
-		return { quadrant: "tutorial", confidence: 0.95, reason: "Explicitly labeled as tutorial in heading" };
+	if (
+		/^#+\s*(tutorial|getting started|quick start|lesson|beginner)/im.test(
+			firstHeading,
+		)
+	) {
+		return {
+			quadrant: "tutorial",
+			confidence: 0.95,
+			reason: "Explicitly labeled as tutorial in heading",
+		};
 	}
 	if (/^#+\s*(how to|how-to|recipe|guide:|troubleshoot)/im.test(firstHeading)) {
-		return { quadrant: "howto", confidence: 0.95, reason: "Explicitly labeled as how-to in heading" };
+		return {
+			quadrant: "howto",
+			confidence: 0.95,
+			reason: "Explicitly labeled as how-to in heading",
+		};
 	}
-	if (/^#+\s*(reference|api|function|class|method|type|enum|command|option|flag)/im.test(firstHeading)) {
-		return { quadrant: "reference", confidence: 0.95, reason: "Explicitly labeled as reference/API in heading" };
+	if (
+		/^#+\s*(reference|api|function|class|method|type|enum|command|option|flag)/im.test(
+			firstHeading,
+		)
+	) {
+		return {
+			quadrant: "reference",
+			confidence: 0.95,
+			reason: "Explicitly labeled as reference/API in heading",
+		};
 	}
-	if (/^#+\s*(explanation|understanding|why|concept|background|about)/im.test(firstHeading)) {
-		return { quadrant: "explanation", confidence: 0.95, reason: "Explicitly labeled as explanation in heading" };
+	if (
+		/^#+\s*(explanation|understanding|why|concept|background|about)/im.test(
+			firstHeading,
+		)
+	) {
+		return {
+			quadrant: "explanation",
+			confidence: 0.95,
+			reason: "Explicitly labeled as explanation in heading",
+		};
 	}
 
 	// Content heuristics based on Diátaxis principles
-	const hasSteps = /(step \d+|\d+\.|first,.*then|next,|finally,|^\d+\.\s+\w+)/im.test(content);
+	const hasSteps =
+		/(step \d+|\d+\.|first,.*then|next,|finally,|^\d+\.\s+\w+)/im.test(content);
 	const hasCodeBlocks = (content.match(/^```/gm) || []).length > 2;
 	const hasTables = (content.match(/\|.*\|.*\|/g) || []).length > 2;
-	const hasDefinitions = /(is defined as|refers to|means|consists of|returns|parameters|type:)/i.test(content);
-	const hasWhy = /(why|because|reason|rationale|this is why|the reason|historically)/i.test(content);
-	const hasProblem = /(problem|issue|error|troubleshoot|fix|solve|how do I|how to)/i.test(content);
-	const hasOpinion = /(better than|worse than|preferable|recommended|not recommended|should|should not)/i.test(content);
+	const hasDefinitions =
+		/(is defined as|refers to|means|consists of|returns|parameters|type:)/i.test(
+			content,
+		);
+	const hasWhy =
+		/(why|because|reason|rationale|this is why|the reason|historically)/i.test(
+			content,
+		);
+	const hasProblem =
+		/(problem|issue|error|troubleshoot|fix|solve|how do I|how to)/i.test(
+			content,
+		);
+	const hasOpinion =
+		/(better than|worse than|preferable|recommended|not recommended|should|should not)/i.test(
+			content,
+		);
 	const hasAnalogy = /(analogous to|similar to|like a|is like)/i.test(content);
-	const hasWeWill = /(we will|let's|we're going to|in this tutorial)/i.test(content);
-	const hasIfYouWant = /(if you want|to achieve|if you need|in order to)/i.test(content);
+	const hasWeWill = /(we will|let's|we're going to|in this tutorial)/i.test(
+		content,
+	);
+	const hasIfYouWant = /(if you want|to achieve|if you need|in order to)/i.test(
+		content,
+	);
 	const isShort = content.split(/\s+/).length < 300;
 	const hasLists = (content.match(/^\s*[-*]\s+/gm) || []).length > 3;
-	const hasImperatives = /^(Do|Run|Set|Configure|Install|Create|Add|Remove|Delete|Update)/im.test(content);
+	const _hasImperatives =
+		/^(Do|Run|Set|Configure|Install|Create|Add|Remove|Delete|Update)/im.test(
+			content,
+		);
 
 	// Tutorial signals: learning-oriented, concrete steps, "we" language
 	if (hasWeWill && hasSteps && hasCodeBlocks) {
-		return { quadrant: "tutorial", confidence: 0.85, reason: "Learning-oriented with concrete steps and 'we' language" };
+		return {
+			quadrant: "tutorial",
+			confidence: 0.85,
+			reason: "Learning-oriented with concrete steps and 'we' language",
+		};
 	}
 
 	// How-to signals: problem-oriented, conditional imperatives
 	if (hasProblem && (hasSteps || hasIfYouWant) && !hasWeWill) {
-		return { quadrant: "howto", confidence: 0.8, reason: "Problem-oriented with conditional guidance" };
+		return {
+			quadrant: "howto",
+			confidence: 0.8,
+			reason: "Problem-oriented with conditional guidance",
+		};
 	}
 
 	// Reference signals: tables, definitions, lists, neutral
 	if ((hasTables || hasDefinitions) && !hasWhy && !hasOpinion && !hasProblem) {
-		return { quadrant: "reference", confidence: 0.8, reason: "Structured information with definitions or tables" };
+		return {
+			quadrant: "reference",
+			confidence: 0.8,
+			reason: "Structured information with definitions or tables",
+		};
 	}
 
 	if (hasLists && isShort && !hasWhy && !hasSteps) {
-		return { quadrant: "reference", confidence: 0.7, reason: "List-based, short, factual" };
+		return {
+			quadrant: "reference",
+			confidence: 0.7,
+			reason: "List-based, short, factual",
+		};
 	}
 
 	// Explanation signals: why, opinion, analogy, connections
 	if (hasWhy && (hasOpinion || hasAnalogy)) {
-		return { quadrant: "explanation", confidence: 0.8, reason: "Discusses reasons with perspective or analogy" };
+		return {
+			quadrant: "explanation",
+			confidence: 0.8,
+			reason: "Discusses reasons with perspective or analogy",
+		};
 	}
 
 	if (hasOpinion && !hasSteps && !hasProblem) {
-		return { quadrant: "explanation", confidence: 0.7, reason: "Contains judgement/opinion without action steps" };
+		return {
+			quadrant: "explanation",
+			confidence: 0.7,
+			reason: "Contains judgement/opinion without action steps",
+		};
 	}
 
 	// Weak signals
 	if (hasSteps && hasCodeBlocks) {
-		return { quadrant: "tutorial", confidence: 0.6, reason: "Step-by-step with code (could be tutorial or how-to)" };
+		return {
+			quadrant: "tutorial",
+			confidence: 0.6,
+			reason: "Step-by-step with code (could be tutorial or how-to)",
+		};
 	}
 
 	if (hasProblem) {
-		return { quadrant: "howto", confidence: 0.55, reason: "Problem-oriented but weak other signals" };
+		return {
+			quadrant: "howto",
+			confidence: 0.55,
+			reason: "Problem-oriented but weak other signals",
+		};
 	}
 
-	return { quadrant: "unknown", confidence: 0.3, reason: "Could not determine quadrant from content" };
+	return {
+		quadrant: "unknown",
+		confidence: 0.3,
+		reason: "Could not determine quadrant from content",
+	};
 }
 
 /**
  * Check for Diátaxis-specific issues in a document.
  */
-function checkIssues(file: DocFile, quadrant: DiataxisQuadrant | "unknown", detectedByPath: boolean): DocIssue[] {
+function checkIssues(
+	file: DocFile,
+	quadrant: DiataxisQuadrant | "unknown",
+	detectedByPath: boolean,
+): DocIssue[] {
 	const issues: DocIssue[] = [];
 	const content = file.content;
-	const lower = content.toLowerCase();
+	const _lower = content.toLowerCase();
 	const hasTables = (content.match(/\|.*\|.*\|/g) || []).length > 2;
-	const hasDefinitions = /(is defined as|refers to|means|consists of|returns|parameters|type:)/i.test(content);
-	const hasImperatives = /^(Do|Run|Set|Configure|Install|Create|Add|Remove|Delete|Update)/im.test(content);
-	const hasOpinion = /(better than|worse than|preferable|recommended|not recommended|should|should not)/i.test(content);
-	const hasWhy = /(why|because|reason|rationale|this is why|the reason|historically)/i.test(content);
+	const hasDefinitions =
+		/(is defined as|refers to|means|consists of|returns|parameters|type:)/i.test(
+			content,
+		);
+	const hasImperatives =
+		/^(Do|Run|Set|Configure|Install|Create|Add|Remove|Delete|Update)/im.test(
+			content,
+		);
+	const hasOpinion =
+		/(better than|worse than|preferable|recommended|not recommended|should|should not)/i.test(
+			content,
+		);
+	const hasWhy =
+		/(why|because|reason|rationale|this is why|the reason|historically)/i.test(
+			content,
+		);
 	const hasAnalogy = /(analogous to|similar to|like a|is like)/i.test(content);
 
 	// Universal issues
@@ -162,40 +305,53 @@ function checkIssues(file: DocFile, quadrant: DiataxisQuadrant | "unknown", dete
 
 	if (quadrant === "unknown") return issues;
 
-	const info = QUADRANT_INFO[quadrant];
+	const _info = QUADRANT_INFO[quadrant];
 
 	// Tutorial-specific checks
 	if (quadrant === "tutorial") {
 		if (file.codeBlockCount === 0) {
 			issues.push({
 				severity: "error",
-				message: "Tutorial should include code/practical examples (learner learns by doing)",
+				message:
+					"Tutorial should include code/practical examples (learner learns by doing)",
 				category: "content",
 			});
 		}
 
-		const hasExplanation = /\n\n[A-Za-z].{50,}\n\n[A-Za-z].{50,}/.test(content);
-		const explanationRatio = (content.match(/\n\n[A-Za-z]/g) || []).length / file.wordCount;
+		const _hasExplanation = /\n\n[A-Za-z].{50,}\n\n[A-Za-z].{50,}/.test(
+			content,
+		);
+		const explanationRatio =
+			(content.match(/\n\n[A-Za-z]/g) || []).length / file.wordCount;
 		if (explanationRatio > 0.1 && file.wordCount > 500) {
 			issues.push({
 				severity: "warning",
-				message: "Large blocks of text detected - may be explanation creeping into tutorial. Link to explanation docs instead.",
+				message:
+					"Large blocks of text detected - may be explanation creeping into tutorial. Link to explanation docs instead.",
 				category: "content",
 			});
 		}
 
-		if (!/(notice that|remember that|let's check|you will see|the output should)/i.test(content)) {
+		if (
+			!/(notice that|remember that|let's check|you will see|the output should)/i.test(
+				content,
+			)
+		) {
 			issues.push({
 				severity: "info",
-				message: "Consider adding observational cues ('Notice that…', 'You will see…') to guide the learner",
+				message:
+					"Consider adding observational cues ('Notice that…', 'You will see…') to guide the learner",
 				category: "style",
 			});
 		}
 
-		if (/(alternatively|you can also|another way|option:|options:)/i.test(content)) {
+		if (
+			/(alternatively|you can also|another way|option:|options:)/i.test(content)
+		) {
 			issues.push({
 				severity: "warning",
-				message: "Tutorial presents alternatives - Diátaxis says ignore options and alternatives in tutorials",
+				message:
+					"Tutorial presents alternatives - Diátaxis says ignore options and alternatives in tutorials",
 				category: "content",
 			});
 		}
@@ -214,7 +370,8 @@ function checkIssues(file: DocFile, quadrant: DiataxisQuadrant | "unknown", dete
 		if (!file.content.match(/^#+\s*(how to|how-to)/im)) {
 			issues.push({
 				severity: "info",
-				message: "Title should clearly state what problem the guide solves (e.g., 'How to…')",
+				message:
+					"Title should clearly state what problem the guide solves (e.g., 'How to…')",
 				category: "style",
 			});
 		}
@@ -222,18 +379,22 @@ function checkIssues(file: DocFile, quadrant: DiataxisQuadrant | "unknown", dete
 		if (/(learn|understand|we will learn|this will teach)/i.test(content)) {
 			issues.push({
 				severity: "warning",
-				message: "How-to guide uses teaching language - may be conflated with tutorial",
+				message:
+					"How-to guide uses teaching language - may be conflated with tutorial",
 				category: "content",
 			});
 		}
 
 		// Check for reference creep
 		if (file.wordCount > 2000 && file.codeBlockCount > 5) {
-			const optionCoverage = (content.match(/\b(option|flag|parameter|config|setting)\b/gi) || []).length;
+			const optionCoverage = (
+				content.match(/\b(option|flag|parameter|config|setting)\b/gi) || []
+			).length;
 			if (optionCoverage > 10) {
 				issues.push({
 					severity: "info",
-					message: "Extensive option coverage - consider linking to reference docs instead of including all options",
+					message:
+						"Extensive option coverage - consider linking to reference docs instead of including all options",
 					category: "style",
 				});
 			}
@@ -242,10 +403,16 @@ function checkIssues(file: DocFile, quadrant: DiataxisQuadrant | "unknown", dete
 
 	// Reference-specific checks
 	if (quadrant === "reference") {
-		if (/(why|because|the reason|historically|we recommend|you should)/i.test(content) && !/(why|because).{0,30}\(see explanation\)/i.test(content)) {
+		if (
+			/(why|because|the reason|historically|we recommend|you should)/i.test(
+				content,
+			) &&
+			!/(why|because).{0,30}\(see explanation\)/i.test(content)
+		) {
 			issues.push({
 				severity: "warning",
-				message: "Reference contains explanatory/opinionated language - move to explanation docs",
+				message:
+					"Reference contains explanatory/opinionated language - move to explanation docs",
 				category: "content",
 			});
 		}
@@ -253,7 +420,8 @@ function checkIssues(file: DocFile, quadrant: DiataxisQuadrant | "unknown", dete
 		if (!hasTables && !hasDefinitions && file.wordCount > 300) {
 			issues.push({
 				severity: "info",
-				message: "Consider structuring with tables or definition lists for easier consultation",
+				message:
+					"Consider structuring with tables or definition lists for easier consultation",
 				category: "style",
 			});
 		}
@@ -264,7 +432,8 @@ function checkIssues(file: DocFile, quadrant: DiataxisQuadrant | "unknown", dete
 		if (hasImperatives && !/(for example|consider|imagine)/i.test(content)) {
 			issues.push({
 				severity: "warning",
-				message: "Explanation contains imperatives ('Do this…') - may be creeping into tutorial/how-to territory",
+				message:
+					"Explanation contains imperatives ('Do this…') - may be creeping into tutorial/how-to territory",
 				category: "content",
 			});
 		}
@@ -272,7 +441,8 @@ function checkIssues(file: DocFile, quadrant: DiataxisQuadrant | "unknown", dete
 		if (!hasOpinion && !hasWhy && !hasAnalogy) {
 			issues.push({
 				severity: "info",
-				message: "Explanation lacks perspective or connections - consider adding context or comparisons",
+				message:
+					"Explanation lacks perspective or connections - consider adding context or comparisons",
 				category: "style",
 			});
 		}
@@ -295,52 +465,70 @@ function checkIssues(file: DocFile, quadrant: DiataxisQuadrant | "unknown", dete
 }
 
 function detectAntiPattern(content: string, name: string): boolean {
-	const lower = content.toLowerCase();
+	const _lower = content.toLowerCase();
 	switch (name) {
 		case "Tutorial-Howto Conflation":
-			return /(we will learn|let's learn|in this tutorial).{0,100}(how to|if you want to)/is.test(content) ||
-				/(how to).{0,100}(we will|let's|tutorial)/is.test(content);
+			return (
+				/(we will learn|let's learn|in this tutorial).{0,100}(how to|if you want to)/is.test(
+					content,
+				) || /(how to).{0,100}(we will|let's|tutorial)/is.test(content)
+			);
 		case "Tutorial Overload":
-			return (content.match(/\n\n[A-Za-z]/g) || []).length > 10 &&
-				(content.match(/^```/gm) || []).length < 4;
+			return (
+				(content.match(/\n\n[A-Za-z]/g) || []).length > 10 &&
+				(content.match(/^```/gm) || []).length < 4
+			);
 		case "Reference Creep":
-			return /(this is useful because|the reason for this|why we do this)/i.test(content);
+			return /(this is useful because|the reason for this|why we do this)/i.test(
+				content,
+			);
 		case "How-to Guide Completeness":
-			return (content.match(/\b(option|flag|parameter|argument)\b/gi) || []).length > 15;
+			return (
+				(content.match(/\b(option|flag|parameter|argument)\b/gi) || []).length >
+				15
+			);
 		default:
 			return false;
 	}
 }
 
-function identifyGaps(classifications: DocClassification[], docsDir: string): DocGap[] {
+function identifyGaps(
+	classifications: DocClassification[],
+	docsDir: string,
+): DocGap[] {
 	const gaps: DocGap[] = [];
-	const hasQuadrant = (q: DiataxisQuadrant) => classifications.some((c) => c.quadrant === q);
+	const hasQuadrant = (q: DiataxisQuadrant) =>
+		classifications.some((c) => c.quadrant === q);
 
 	if (!hasQuadrant("tutorial")) {
 		gaps.push({
 			quadrant: "tutorial",
-			message: "No tutorials found. Users need a learning-oriented experience to get started. Add a 'Getting Started' or 'Quick Start' tutorial.",
+			message:
+				"No tutorials found. Users need a learning-oriented experience to get started. Add a 'Getting Started' or 'Quick Start' tutorial.",
 			priority: "high",
 		});
 	}
 	if (!hasQuadrant("howto")) {
 		gaps.push({
 			quadrant: "howto",
-			message: "No how-to guides found. Users need goal-oriented directions for real-world problems. Add practical recipes like 'How to deploy' or 'How to configure'.",
+			message:
+				"No how-to guides found. Users need goal-oriented directions for real-world problems. Add practical recipes like 'How to deploy' or 'How to configure'.",
 			priority: "high",
 		});
 	}
 	if (!hasQuadrant("reference")) {
 		gaps.push({
 			quadrant: "reference",
-			message: "No reference docs found. Users need technical descriptions of the machinery. Add API docs, command references, or configuration options.",
+			message:
+				"No reference docs found. Users need technical descriptions of the machinery. Add API docs, command references, or configuration options.",
 			priority: "medium",
 		});
 	}
 	if (!hasQuadrant("explanation")) {
 		gaps.push({
 			quadrant: "explanation",
-			message: "No explanation docs found. Users need understanding-oriented discussion. Add 'About X' or 'Why we chose Y' articles.",
+			message:
+				"No explanation docs found. Users need understanding-oriented discussion. Add 'About X' or 'Why we chose Y' articles.",
 			priority: "medium",
 		});
 	}
@@ -349,8 +537,12 @@ function identifyGaps(classifications: DocClassification[], docsDir: string): Do
 	const quadrants = ["tutorial", "howto", "reference", "explanation"] as const;
 	for (const q of quadrants) {
 		const hasLanding = classifications.some((c) => {
-			const dir = c.file.relativePath.split("/")[0]?.toLowerCase() || "";
-			return c.quadrant === q && (c.file.name.toLowerCase().includes("index") || c.file.name.toLowerCase().includes("readme"));
+			const _dir = c.file.relativePath.split("/")[0]?.toLowerCase() || "";
+			return (
+				c.quadrant === q &&
+				(c.file.name.toLowerCase().includes("index") ||
+					c.file.name.toLowerCase().includes("readme"))
+			);
 		});
 		if (!hasLanding && hasQuadrant(q)) {
 			gaps.push({
@@ -364,7 +556,11 @@ function identifyGaps(classifications: DocClassification[], docsDir: string): Do
 	return gaps;
 }
 
-function calculateScore(classifications: DocClassification[], gaps: DocGap[], issues: DocIssue[]): number {
+function calculateScore(
+	classifications: DocClassification[],
+	gaps: DocGap[],
+	issues: DocIssue[],
+): number {
 	let score = 100;
 	score -= gaps.filter((g) => g.priority === "high").length * 15;
 	score -= gaps.filter((g) => g.priority === "medium").length * 10;
@@ -372,7 +568,9 @@ function calculateScore(classifications: DocClassification[], gaps: DocGap[], is
 	score -= issues.filter((i) => i.severity === "error").length * 10;
 	score -= issues.filter((i) => i.severity === "warning").length * 5;
 	score -= issues.filter((i) => i.severity === "info").length * 1;
-	const unknowns = classifications.filter((c) => c.quadrant === "unknown").length;
+	const unknowns = classifications.filter(
+		(c) => c.quadrant === "unknown",
+	).length;
 	score -= unknowns * 5;
 	return Math.max(0, Math.min(100, score));
 }
@@ -443,7 +641,9 @@ export function formatReviewReport(report: DocReviewReport): string {
 	lines.push(`# Documentation Review (Diátaxis Framework)`);
 	lines.push("");
 	lines.push(`**Score:** ${report.score}/100`);
-	lines.push(`**Files:** ${report.totalFiles} (${report.totalWords.toLocaleString()} words)`);
+	lines.push(
+		`**Files:** ${report.totalFiles} (${report.totalWords.toLocaleString()} words)`,
+	);
 	lines.push("");
 
 	lines.push(`## Quadrant Coverage`);
@@ -460,7 +660,12 @@ export function formatReviewReport(report: DocReviewReport): string {
 	if (report.gaps.length > 0) {
 		lines.push(`## Gaps`);
 		for (const gap of report.gaps) {
-			const icon = gap.priority === "high" ? "🔴" : gap.priority === "medium" ? "🟡" : "🟢";
+			const icon =
+				gap.priority === "high"
+					? "🔴"
+					: gap.priority === "medium"
+						? "🟡"
+						: "🟢";
 			const info = QUADRANT_INFO[gap.quadrant];
 			lines.push(`- ${icon} **${info.label}**: ${gap.message}`);
 		}
@@ -480,11 +685,18 @@ export function formatReviewReport(report: DocReviewReport): string {
 	for (const c of report.classifications) {
 		const info = c.quadrant !== "unknown" ? QUADRANT_INFO[c.quadrant] : null;
 		const label = info ? info.label : "unknown";
-		lines.push(`- **${c.file.relativePath}** → ${label} (${Math.round(c.confidence * 100)}%)`);
+		lines.push(
+			`- **${c.file.relativePath}** → ${label} (${Math.round(c.confidence * 100)}%)`,
+		);
 		lines.push(`  ${c.reason}`);
 		if (c.issues.length > 0) {
 			for (const issue of c.issues) {
-				const icon = issue.severity === "error" ? "❌" : issue.severity === "warning" ? "⚠️" : "ℹ️";
+				const icon =
+					issue.severity === "error"
+						? "❌"
+						: issue.severity === "warning"
+							? "⚠️"
+							: "ℹ️";
 				lines.push(`  ${icon} ${issue.message}`);
 			}
 		}
@@ -495,24 +707,32 @@ export function formatReviewReport(report: DocReviewReport): string {
 
 export function generateReorganizationPlan(docsDir: string) {
 	const report = scanDocs(docsDir);
-	const { readdirSync, statSync } = require("node:fs");
-	const { join } = require("node:path");
+	const { readdirSync } = require("node:fs");
 
 	// Check current structure
 	const entries = readdirSync(docsDir);
-	const hasStandardStructure = ["tutorials", "how-to", "reference", "explanation"].every((dir) =>
-		entries.some((e: string) => e.toLowerCase() === dir),
-	);
+	const hasStandardStructure = [
+		"tutorials",
+		"how-to",
+		"reference",
+		"explanation",
+	].every((dir) => entries.some((e: string) => e.toLowerCase() === dir));
 
 	const moves: { from: string; to: string; reason: string }[] = [];
-	const newFiles: { path: string; quadrant: DiataxisQuadrant; template: string }[] = [];
+	const newFiles: {
+		path: string;
+		quadrant: DiataxisQuadrant;
+		template: string;
+	}[] = [];
 
 	// Suggest moves for classified files
 	for (const c of report.classifications) {
 		if (c.quadrant === "unknown") continue;
 		const targetDir = c.quadrant === "howto" ? "how-to" : `${c.quadrant}s`;
 		const currentDir = c.file.relativePath.split("/")[0]?.toLowerCase() || "";
-		if (!["tutorials", "how-to", "reference", "explanation"].includes(currentDir)) {
+		if (
+			!["tutorials", "how-to", "reference", "explanation"].includes(currentDir)
+		) {
 			moves.push({
 				from: c.file.relativePath,
 				to: `${targetDir}/${c.file.name}`,

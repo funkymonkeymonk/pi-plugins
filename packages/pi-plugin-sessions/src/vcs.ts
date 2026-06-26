@@ -1,5 +1,5 @@
-import { execSync, spawn } from "node:child_process";
-import type { VcsSnapshot, VcsType, VcsForkResult } from "./types.js";
+import { execFileSync } from "node:child_process";
+import type { VcsForkResult, VcsSnapshot, VcsType } from "./types.js";
 
 export class VcsError extends Error {
 	constructor(
@@ -13,7 +13,7 @@ export class VcsError extends Error {
 
 function runCommand(cwd: string, command: string, args: string[]): string {
 	try {
-		return execSync(`${command} ${args.join(" ")}`, {
+		return execFileSync(command, args, {
 			cwd,
 			encoding: "utf-8",
 			stdio: ["pipe", "pipe", "pipe"],
@@ -29,9 +29,13 @@ function runCommand(cwd: string, command: string, args: string[]): string {
 	}
 }
 
-function runCommandSilent(cwd: string, command: string, args: string[]): string | null {
+function runCommandSilent(
+	cwd: string,
+	command: string,
+	args: string[],
+): string | null {
 	try {
-		return execSync(`${command} ${args.join(" ")}`, {
+		return execFileSync(command, args, {
 			cwd,
 			encoding: "utf-8",
 			stdio: ["pipe", "pipe", "pipe"],
@@ -48,7 +52,8 @@ function runCommandSilent(cwd: string, command: string, args: string[]): string 
  */
 export function detectVcs(cwd: string): VcsType {
 	if (runCommandSilent(cwd, "jj", ["root"])) return "jj";
-	if (runCommandSilent(cwd, "git", ["rev-parse", "--show-toplevel"])) return "git";
+	if (runCommandSilent(cwd, "git", ["rev-parse", "--show-toplevel"]))
+		return "git";
 	return "none";
 }
 
@@ -108,7 +113,8 @@ function captureJjSnapshot(cwd: string, timestamp: number): VcsSnapshot {
 
 function captureGitSnapshot(cwd: string, timestamp: number): VcsSnapshot {
 	const hash = runCommand(cwd, "git", ["rev-parse", "HEAD"]);
-	const description = runCommandSilent(cwd, "git", ["log", "-1", "--format=%s"]) || undefined;
+	const description =
+		runCommandSilent(cwd, "git", ["log", "-1", "--format=%s"]) || undefined;
 	const branch = runCommandSilent(cwd, "git", ["branch", "--show-current"]);
 	const bookmarks = branch ? [branch] : undefined;
 
@@ -165,7 +171,13 @@ async function createJjFork(
 	}
 
 	// For bookmark/branch: create bookmark at revision, then optionally switch
-	runCommand(cwd, "jj", ["bookmark", "create", name, "--revision", fromRevision]);
+	runCommand(cwd, "jj", [
+		"bookmark",
+		"create",
+		name,
+		"--revision",
+		fromRevision,
+	]);
 
 	// Switch to the new bookmark
 	try {
@@ -207,7 +219,14 @@ async function createGitFork(
 
 	if (forkType === "workspace") {
 		const worktreePath = `${cwd}/../${name}`;
-		runCommand(cwd, "git", ["worktree", "add", "-b", name, worktreePath, fromRevision]);
+		runCommand(cwd, "git", [
+			"worktree",
+			"add",
+			"-b",
+			name,
+			worktreePath,
+			fromRevision,
+		]);
 		return {
 			type: "git-branch",
 			name,

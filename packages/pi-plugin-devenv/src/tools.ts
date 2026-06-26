@@ -2,25 +2,27 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 import {
+	devenvBuild,
+	devenvDown,
+	devenvGc,
 	devenvInfo,
+	devenvProcessesList,
+	devenvProcessesLogs,
+	devenvProcessesRestart,
+	devenvProcessesStart,
+	devenvProcessesStop,
 	devenvTasksList,
 	devenvTasksRun,
 	devenvTest,
-	devenvBuild,
 	devenvUp,
-	devenvDown,
-	devenvProcessesList,
-	devenvProcessesStart,
-	devenvProcessesStop,
-	devenvProcessesRestart,
-	devenvProcessesLogs,
 	devenvUpdate,
-	devenvGc,
 	isDevenvProject,
 } from "./devenv.js";
 import type { DevenvProject } from "./types.js";
 
-const PROJECT_PARAM = Type.Optional(Type.String({ description: "Path to devenv project (defaults to cwd)" }));
+const PROJECT_PARAM = Type.Optional(
+	Type.String({ description: "Path to devenv project (defaults to cwd)" }),
+);
 
 const DEVENV_INFO_PARAMS = Type.Object({
 	project: PROJECT_PARAM,
@@ -40,12 +42,18 @@ const DEVENV_TEST_PARAMS = Type.Object({
 });
 
 const DEVENV_BUILD_PARAMS = Type.Object({
-	attribute: Type.Optional(Type.String({ description: "Attribute to build (e.g., 'packages.default')" })),
+	attribute: Type.Optional(
+		Type.String({
+			description: "Attribute to build (e.g., 'packages.default')",
+		}),
+	),
 	project: PROJECT_PARAM,
 });
 
 const DEVENV_UP_PARAMS = Type.Object({
-	detached: Type.Optional(Type.Boolean({ description: "Start in background (-d)" })),
+	detached: Type.Optional(
+		Type.Boolean({ description: "Start in background (-d)" }),
+	),
 	project: PROJECT_PARAM,
 });
 
@@ -58,12 +66,16 @@ const DEVENV_PROCESSES_LIST_PARAMS = Type.Object({
 });
 
 const DEVENV_PROCESSES_START_PARAMS = Type.Object({
-	name: Type.Optional(Type.String({ description: "Process name (omit to start all)" })),
+	name: Type.Optional(
+		Type.String({ description: "Process name (omit to start all)" }),
+	),
 	project: PROJECT_PARAM,
 });
 
 const DEVENV_PROCESSES_STOP_PARAMS = Type.Object({
-	name: Type.Optional(Type.String({ description: "Process name (omit to stop all)" })),
+	name: Type.Optional(
+		Type.String({ description: "Process name (omit to stop all)" }),
+	),
 	project: PROJECT_PARAM,
 });
 
@@ -85,7 +97,10 @@ const DEVENV_GC_PARAMS = Type.Object({
 	project: PROJECT_PARAM,
 });
 
-export function resolveProject(projectPath: string | undefined, cwd: string): string {
+export function resolveProject(
+	projectPath: string | undefined,
+	cwd: string,
+): string {
 	return projectPath || cwd;
 }
 
@@ -98,7 +113,8 @@ export function registerTools(
 	pi.registerTool({
 		name: "devenv_info",
 		label: "Devenv Info",
-		description: "Show information about the devenv environment: packages, scripts, tasks, env vars, and inputs.",
+		description:
+			"Show information about the devenv environment: packages, scripts, tasks, env vars, and inputs.",
 		parameters: DEVENV_INFO_PARAMS,
 		promptSnippet: "Show devenv environment info",
 		promptGuidelines: [
@@ -111,7 +127,10 @@ export function registerTools(
 			if (await isDevenvProject(project)) {
 				const projects = getProjects();
 				if (!projects.find((p) => p.path === project)) {
-					addProject({ path: project, name: project.split("/").pop() || project });
+					addProject({
+						path: project,
+						name: project.split("/").pop() || project,
+					});
 				}
 			}
 			const output = await devenvInfo(project);
@@ -121,15 +140,22 @@ export function registerTools(
 			};
 		},
 		renderResult(result, { expanded }, theme, _context) {
-			const details = result.details as { project: string; output: string } | undefined;
+			const details = result.details as
+				| { project: string; output: string }
+				| undefined;
 			if (!details) return new Text("", 0, 0);
 			if (!expanded) {
-				const lines = details.output.split("\n").filter((l) => l.startsWith("# ") || l.startsWith("- "));
+				const lines = details.output
+					.split("\n")
+					.filter((l) => l.startsWith("# ") || l.startsWith("- "));
 				const summary = lines.slice(0, 3).join(" ") || "devenv info";
 				return new Text(theme.fg("muted", summary), 0, 0);
 			}
 			return new Text(
-				details.output.split("\n").slice(0, 30).join("\n") + (details.output.split("\n").length > 30 ? "\n" + theme.fg("dim", "...") : ""),
+				details.output.split("\n").slice(0, 30).join("\n") +
+					(details.output.split("\n").length > 30
+						? `\n${theme.fg("dim", "...")}`
+						: ""),
 				0,
 				0,
 			);
@@ -159,7 +185,8 @@ export function registerTools(
 	pi.registerTool({
 		name: "devenv_tasks_run",
 		label: "Devenv Tasks Run",
-		description: "Run a devenv task by name (e.g., 'check:lint', 'test', custom tasks).",
+		description:
+			"Run a devenv task by name (e.g., 'check:lint', 'test', custom tasks).",
 		parameters: DEVENV_TASKS_RUN_PARAMS,
 		promptSnippet: "Run devenv task",
 		promptGuidelines: [
@@ -177,11 +204,20 @@ export function registerTools(
 			};
 		},
 		renderResult(result, { expanded }, theme, _context) {
-			const details = result.details as { project: string; task: string; output: string } | undefined;
+			const details = result.details as
+				| { project: string; task: string; output: string }
+				| undefined;
 			if (!details) return new Text("", 0, 0);
 			if (!expanded) {
-				const firstLine = details.output.split("\n").find((l) => l.trim()) || `Ran ${details.task}`;
-				return new Text(theme.fg("success", `✓ ${details.task}`) + theme.fg("muted", `  ${firstLine.slice(0, 60)}`), 0, 0);
+				const firstLine =
+					details.output.split("\n").find((l) => l.trim()) ||
+					`Ran ${details.task}`;
+				return new Text(
+					theme.fg("success", `✓ ${details.task}`) +
+						theme.fg("muted", `  ${firstLine.slice(0, 60)}`),
+					0,
+					0,
+				);
 			}
 			return new Text(details.output.slice(0, 3000), 0, 0);
 		},
@@ -228,7 +264,8 @@ export function registerTools(
 	pi.registerTool({
 		name: "devenv_up",
 		label: "Devenv Up",
-		description: "Start devenv processes. Use detached=true to run in background.",
+		description:
+			"Start devenv processes. Use detached=true to run in background.",
 		parameters: DEVENV_UP_PARAMS,
 		promptSnippet: "Start devenv processes",
 		promptGuidelines: [

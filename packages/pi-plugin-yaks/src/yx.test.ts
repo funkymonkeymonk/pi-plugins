@@ -1,6 +1,6 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { EventEmitter } from "node:events";
-import { YxError, yxList, yxShow, isYaksRepo, getGitRemoteName } from "./yx.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getGitRemoteName, isYaksRepo, YxError, yxList, yxShow } from "./yx.js";
 
 // Mock child_process
 vi.mock("node:child_process", () => {
@@ -10,7 +10,7 @@ vi.mock("node:child_process", () => {
 	};
 });
 
-import { spawn, execSync } from "node:child_process";
+import { execSync, spawn } from "node:child_process";
 
 function mockSpawnSuccess(stdout: string) {
 	return vi.mocked(spawn).mockImplementation(() => {
@@ -48,7 +48,10 @@ function mockSpawnENOENT() {
 	return vi.mocked(spawn).mockImplementation(() => {
 		const emitter = new EventEmitter();
 		process.nextTick(() => {
-			(emitter as any).emit("error", Object.assign(new Error("ENOENT"), { code: "ENOENT" }));
+			(emitter as any).emit(
+				"error",
+				Object.assign(new Error("ENOENT"), { code: "ENOENT" }),
+			);
 		});
 		return Object.assign(emitter, {
 			stdout: new EventEmitter(),
@@ -86,7 +89,10 @@ describe("yx", () => {
 			expect(spawn).toHaveBeenCalledWith(
 				"yx",
 				["ls", "--format", "json"],
-				expect.objectContaining({ cwd: "/repo", env: expect.objectContaining({ NO_COLOR: "1" }) }),
+				expect.objectContaining({
+					cwd: "/repo",
+					env: expect.objectContaining({ NO_COLOR: "1" }),
+				}),
 			);
 		});
 
@@ -139,7 +145,9 @@ describe("yx", () => {
 
 	describe("getGitRemoteName", () => {
 		it("extracts owner/repo from https URL", () => {
-			vi.mocked(execSync).mockReturnValue("https://github.com/owner/repo.git\n");
+			vi.mocked(execSync).mockReturnValue(
+				"https://github.com/owner/repo.git\n",
+			);
 			expect(getGitRemoteName("/repo")).toBe("owner/repo");
 		});
 

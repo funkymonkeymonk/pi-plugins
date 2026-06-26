@@ -1,4 +1,4 @@
-import { spawn, execSync } from "node:child_process";
+import { execSync, spawn } from "node:child_process";
 import type { YakNode } from "./types.js";
 
 export class YxError extends Error {
@@ -65,20 +65,17 @@ function runYx(cwd: string, args: string[], stdin?: string): Promise<string> {
 				);
 			} else {
 				reject(
-					new YxError(
-						`Failed to run yx: ${err.message}`,
-						args,
-						cwd,
-						null,
-						"",
-					),
+					new YxError(`Failed to run yx: ${err.message}`, args, cwd, null, ""),
 				);
 			}
 		});
 	});
 }
 
-export async function yxList(cwd: string, filter?: "done" | "not-done"): Promise<YakNode[]> {
+export async function yxList(
+	cwd: string,
+	filter?: "done" | "not-done",
+): Promise<YakNode[]> {
 	const args = ["ls", "--format", "json"];
 	if (filter) args.push("--only", filter);
 	const output = await runYx(cwd, args);
@@ -90,7 +87,11 @@ export async function yxShow(cwd: string, name: string): Promise<YakNode> {
 	return JSON.parse(output) as YakNode;
 }
 
-export async function yxAdd(cwd: string, name: string, under?: string): Promise<void> {
+export async function yxAdd(
+	cwd: string,
+	name: string,
+	under?: string,
+): Promise<void> {
 	const args = ["add", name];
 	if (under) args.push("--under", under);
 	await runYx(cwd, args);
@@ -104,22 +105,40 @@ export async function yxDone(cwd: string, name: string): Promise<void> {
 	await runYx(cwd, ["done", name]);
 }
 
-export async function yxSetState(cwd: string, name: string, state: string): Promise<void> {
+export async function yxSetState(
+	cwd: string,
+	name: string,
+	state: string,
+): Promise<void> {
 	await runYx(cwd, ["state", name, state]);
 }
 
-export async function yxMove(cwd: string, name: string, under?: string, toRoot?: boolean): Promise<void> {
+export async function yxMove(
+	cwd: string,
+	name: string,
+	under?: string,
+	toRoot?: boolean,
+): Promise<void> {
 	const args = ["move", name];
 	if (toRoot) args.push("--to-root");
 	else if (under) args.push("--under", under);
 	await runYx(cwd, args);
 }
 
-export async function yxTag(cwd: string, name: string, tag: string, action: "add" | "rm"): Promise<void> {
+export async function yxTag(
+	cwd: string,
+	name: string,
+	tag: string,
+	action: "add" | "rm",
+): Promise<void> {
 	await runYx(cwd, ["tag", action, name, tag]);
 }
 
-export async function yxContext(cwd: string, name: string, text?: string): Promise<string> {
+export async function yxContext(
+	cwd: string,
+	name: string,
+	text?: string,
+): Promise<string> {
 	if (text !== undefined) {
 		await runYx(cwd, ["context", name], text);
 		return text;
@@ -134,11 +153,19 @@ export async function yxSync(cwd: string): Promise<void> {
 
 export function getGitRemoteName(cwd: string): string {
 	try {
-		const url = execSync("git remote get-url origin", { cwd, encoding: "utf-8" }).trim();
+		const url = execSync("git remote get-url origin", {
+			cwd,
+			encoding: "utf-8",
+		}).trim();
 		// Extract "owner/repo" from https or ssh URL
 		const match = url.match(/github\.com[:/]([^/]+\/[^/]+?)(?:\.git)?$/);
 		if (match) return match[1];
-		return url.split("/").pop()?.replace(/\.git$/, "") || cwd;
+		return (
+			url
+				.split("/")
+				.pop()
+				?.replace(/\.git$/, "") || cwd
+		);
 	} catch {
 		return cwd.split("/").pop() || cwd;
 	}

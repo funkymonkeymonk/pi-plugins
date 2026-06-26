@@ -1,5 +1,10 @@
-import { describe, it, expect } from "vitest";
-import { formatYakTree, formatYakJson, formatYakDetail, resolveRepo } from "./tools.js";
+import { describe, expect, it } from "vitest";
+import {
+	formatYakDetail,
+	formatYakJson,
+	formatYakTree,
+	resolveRepo,
+} from "./tools.js";
 import type { YakNode } from "./types.js";
 
 describe("tools formatting", () => {
@@ -49,9 +54,7 @@ describe("tools formatting", () => {
 					id: "1",
 					name: "Parent",
 					state: "todo",
-					children: [
-						{ id: "2", name: "Child", state: "done" },
-					],
+					children: [{ id: "2", name: "Child", state: "done" }],
 				},
 			];
 			const result = formatYakTree(yaks);
@@ -70,9 +73,7 @@ describe("tools formatting", () => {
 							id: "2",
 							name: "Parent",
 							state: "wip",
-							children: [
-								{ id: "3", name: "Child", state: "done" },
-							],
+							children: [{ id: "3", name: "Child", state: "done" }],
 						},
 					],
 				},

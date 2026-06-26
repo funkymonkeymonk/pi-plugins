@@ -16,13 +16,17 @@
  * - Deep: flow, fitting needs, beauty, anticipation (Diátaxis helps create this)
  */
 
-export type DiataxisQuadrant = "tutorial" | "howto" | "reference" | "explanation";
+export type DiataxisQuadrant =
+	| "tutorial"
+	| "howto"
+	| "reference"
+	| "explanation";
 
 export const QUADRANT_INFO: Record<
 	DiataxisQuadrant,
 	{
 		label: string;
-		color: string;
+		color: "accent" | "muted" | "success" | "warning";
 		description: string;
 		purpose: string;
 		form: string;
@@ -204,10 +208,15 @@ export const QUADRANT_INFO: Record<
  * The Diátaxis compass - a decision tool.
  * Ask: action or cognition? acquisition or application?
  */
-export function compass(contentType: "action" | "cognition", serveType: "acquisition" | "application"): DiataxisQuadrant {
-	if (contentType === "action" && serveType === "acquisition") return "tutorial";
+export function compass(
+	contentType: "action" | "cognition",
+	serveType: "acquisition" | "application",
+): DiataxisQuadrant {
+	if (contentType === "action" && serveType === "acquisition")
+		return "tutorial";
 	if (contentType === "action" && serveType === "application") return "howto";
-	if (contentType === "cognition" && serveType === "application") return "reference";
+	if (contentType === "cognition" && serveType === "application")
+		return "reference";
 	return "explanation";
 }
 

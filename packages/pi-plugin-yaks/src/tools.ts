@@ -2,7 +2,10 @@ import { StringEnum } from "@earendil-works/pi-ai";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
+import type { YakRepo } from "./types.js";
 import {
+	getGitRemoteName,
+	isYaksRepo,
 	yxAdd,
 	yxContext,
 	yxDone,
@@ -12,42 +15,50 @@ import {
 	yxStart,
 	yxSync,
 	yxTag,
-	yxSetState,
-	getGitRemoteName,
-	isYaksRepo,
 } from "./yx.js";
-import type { YakRepo } from "./types.js";
 
 const YAK_LIST_PARAMS = Type.Object({
-	repo: Type.Optional(Type.String({ description: "Path to git repo (defaults to cwd)" })),
+	repo: Type.Optional(
+		Type.String({ description: "Path to git repo (defaults to cwd)" }),
+	),
 	filter: Type.Optional(StringEnum(["done", "not-done"] as const)),
 	format: Type.Optional(StringEnum(["tree", "json"] as const)),
 });
 
 const YAK_SHOW_PARAMS = Type.Object({
 	name: Type.String({ description: "Yak name" }),
-	repo: Type.Optional(Type.String({ description: "Path to git repo (defaults to cwd)" })),
+	repo: Type.Optional(
+		Type.String({ description: "Path to git repo (defaults to cwd)" }),
+	),
 });
 
 const YAK_ADD_PARAMS = Type.Object({
 	name: Type.String({ description: "Yak name" }),
-	repo: Type.Optional(Type.String({ description: "Path to git repo (defaults to cwd)" })),
+	repo: Type.Optional(
+		Type.String({ description: "Path to git repo (defaults to cwd)" }),
+	),
 	under: Type.Optional(Type.String({ description: "Parent yak name" })),
 });
 
 const YAK_START_PARAMS = Type.Object({
 	name: Type.String({ description: "Yak name" }),
-	repo: Type.Optional(Type.String({ description: "Path to git repo (defaults to cwd)" })),
+	repo: Type.Optional(
+		Type.String({ description: "Path to git repo (defaults to cwd)" }),
+	),
 });
 
 const YAK_DONE_PARAMS = Type.Object({
 	name: Type.String({ description: "Yak name" }),
-	repo: Type.Optional(Type.String({ description: "Path to git repo (defaults to cwd)" })),
+	repo: Type.Optional(
+		Type.String({ description: "Path to git repo (defaults to cwd)" }),
+	),
 });
 
 const YAK_MOVE_PARAMS = Type.Object({
 	name: Type.String({ description: "Yak name" }),
-	repo: Type.Optional(Type.String({ description: "Path to git repo (defaults to cwd)" })),
+	repo: Type.Optional(
+		Type.String({ description: "Path to git repo (defaults to cwd)" }),
+	),
 	under: Type.Optional(Type.String({ description: "Parent yak name" })),
 	toRoot: Type.Optional(Type.Boolean({ description: "Move to root" })),
 });
@@ -56,28 +67,46 @@ const YAK_TAG_PARAMS = Type.Object({
 	name: Type.String({ description: "Yak name" }),
 	tag: Type.String({ description: "Tag (include @ prefix)" }),
 	action: StringEnum(["add", "rm"] as const),
-	repo: Type.Optional(Type.String({ description: "Path to git repo (defaults to cwd)" })),
+	repo: Type.Optional(
+		Type.String({ description: "Path to git repo (defaults to cwd)" }),
+	),
 });
 
 const YAK_CONTEXT_PARAMS = Type.Object({
 	name: Type.String({ description: "Yak name" }),
-	text: Type.Optional(Type.String({ description: "Context text to write (omit to read)" })),
-	repo: Type.Optional(Type.String({ description: "Path to git repo (defaults to cwd)" })),
+	text: Type.Optional(
+		Type.String({ description: "Context text to write (omit to read)" }),
+	),
+	repo: Type.Optional(
+		Type.String({ description: "Path to git repo (defaults to cwd)" }),
+	),
 });
 
 const YAK_SYNC_PARAMS = Type.Object({
-	repo: Type.Optional(Type.String({ description: "Path to git repo (defaults to cwd)" })),
+	repo: Type.Optional(
+		Type.String({ description: "Path to git repo (defaults to cwd)" }),
+	),
 });
 
 export function resolveRepo(repoPath: string | undefined, cwd: string): string {
 	return repoPath || cwd;
 }
 
-export function formatYakTree(yaks: import("./types.js").YakNode[], indent = 0): string {
+export function formatYakTree(
+	yaks: import("./types.js").YakNode[],
+	indent = 0,
+): string {
 	const lines: string[] = [];
 	for (const yak of yaks) {
 		const prefix = "  ".repeat(indent);
-		const state = yak.state === "done" ? "✓" : yak.state === "wip" ? "●" : yak.state === "blocked" ? "⏸" : "○";
+		const state =
+			yak.state === "done"
+				? "✓"
+				: yak.state === "wip"
+					? "●"
+					: yak.state === "blocked"
+						? "⏸"
+						: "○";
 		lines.push(`${prefix}${state} ${yak.name}`);
 		if (yak.children && yak.children.length > 0) {
 			lines.push(...formatYakTree(yak.children, indent + 1).split("\n"));
@@ -91,14 +120,11 @@ export function formatYakJson(yaks: import("./types.js").YakNode[]): string {
 }
 
 export function formatYakDetail(yak: import("./types.js").YakNode): string {
-	const lines = [
-		`Name: ${yak.name}`,
-		`ID: ${yak.id}`,
-		`State: ${yak.state}`,
-	];
+	const lines = [`Name: ${yak.name}`, `ID: ${yak.id}`, `State: ${yak.state}`];
 	if (yak.context) lines.push(`Context:\n${yak.context}`);
 	if (yak.tags?.length) lines.push(`Tags: ${yak.tags.join(", ")}`);
-	if (yak.fields && Object.keys(yak.fields).length > 0) lines.push(`Fields: ${JSON.stringify(yak.fields)}`);
+	if (yak.fields && Object.keys(yak.fields).length > 0)
+		lines.push(`Fields: ${JSON.stringify(yak.fields)}`);
 	if (yak.children?.length) {
 		lines.push("Children:");
 		lines.push(formatYakTree(yak.children, 1));
@@ -115,7 +141,8 @@ export function registerTools(
 	pi.registerTool({
 		name: "yak_list",
 		label: "Yak List",
-		description: "List yaks from the discovery tree. Use filter=not-done to see actionable work.",
+		description:
+			"List yaks from the discovery tree. Use filter=not-done to see actionable work.",
 		parameters: YAK_LIST_PARAMS,
 		promptSnippet: "List yaks from the yaks discovery tree",
 		promptGuidelines: [
@@ -158,7 +185,9 @@ export function registerTools(
 		},
 
 		renderResult(result, { expanded }, theme, _context) {
-			const details = result.details as { repo: string; yaks: import("./types.js").YakNode[] } | undefined;
+			const details = result.details as
+				| { repo: string; yaks: import("./types.js").YakNode[] }
+				| undefined;
 			if (!details) return new Text("", 0, 0);
 
 			const yaks = details.yaks;
@@ -183,10 +212,8 @@ export function registerTools(
 			}
 
 			return new Text(
-				formatYakTree(yaks)
-					.split("\n")
-					.slice(0, 20)
-					.join("\n") + (yaks.length > 20 ? "\n" + theme.fg("dim", "...") : ""),
+				formatYakTree(yaks).split("\n").slice(0, 20).join("\n") +
+					(yaks.length > 20 ? `\n${theme.fg("dim", "...")}` : ""),
 				0,
 				0,
 			);
@@ -268,7 +295,12 @@ export function registerTools(
 			await yxMove(repo, params.name, params.under, params.toRoot);
 			return {
 				content: [{ type: "text", text: `Moved yak: ${params.name}` }],
-				details: { repo, name: params.name, under: params.under, toRoot: params.toRoot },
+				details: {
+					repo,
+					name: params.name,
+					under: params.under,
+					toRoot: params.toRoot,
+				},
 			};
 		},
 	});
@@ -283,8 +315,18 @@ export function registerTools(
 			const repo = resolveRepo(params.repo, cwd);
 			await yxTag(repo, params.name, params.tag, params.action);
 			return {
-				content: [{ type: "text", text: `${params.action === "add" ? "Added" : "Removed"} tag ${params.tag} on ${params.name}` }],
-				details: { repo, name: params.name, tag: params.tag, action: params.action },
+				content: [
+					{
+						type: "text",
+						text: `${params.action === "add" ? "Added" : "Removed"} tag ${params.tag} on ${params.name}`,
+					},
+				],
+				details: {
+					repo,
+					name: params.name,
+					tag: params.tag,
+					action: params.action,
+				},
 			};
 		},
 	});

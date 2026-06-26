@@ -204,6 +204,8 @@ in
     "check:lint" = {
       description = "Lint and typecheck all packages";
       exec = ''
+        echo "=== Linting ==="
+        npm run lint
         echo "=== Typechecking (informational) ==="
         tc
         echo "=== Done ==="

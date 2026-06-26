@@ -1,14 +1,17 @@
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { registerTools } from "./tools.js";
+import type {
+	ExtensionAPI,
+	ExtensionContext,
+} from "@earendil-works/pi-coding-agent";
 import { registerCommands } from "./commands.js";
-import { captureSnapshot, hasVcs } from "./vcs.js";
+import { registerTools } from "./tools.js";
 import type { SessionCheckpoint, SessionsPluginState } from "./types.js";
+import { captureSnapshot, hasVcs } from "./vcs.js";
 
 const STATE_TYPE = "pi-plugin-sessions";
 
 export default function (pi: ExtensionAPI) {
 	// In-memory state
-	let checkpoints: SessionCheckpoint[] = [];
+	const checkpoints: SessionCheckpoint[] = [];
 
 	/**
 	 * Restore checkpoints from session entries
@@ -33,7 +36,9 @@ export default function (pi: ExtensionAPI) {
 			}
 		}
 		// Sort by timestamp
-		checkpoints.sort((a, b) => (a.snapshot.timestamp || 0) - (b.snapshot.timestamp || 0));
+		checkpoints.sort(
+			(a, b) => (a.snapshot.timestamp || 0) - (b.snapshot.timestamp || 0),
+		);
 	};
 
 	/**

@@ -111,7 +111,10 @@ export interface NewFile {
 /**
  * Diátaxis quadrant metadata
  */
-export const QUADRANT_INFO: Record<DiataxisType, { label: string; color: string; description: string }> = {
+export const QUADRANT_INFO: Record<
+	DiataxisType,
+	{ label: string; color: string; description: string }
+> = {
 	tutorial: {
 		label: "Tutorials",
 		color: "success",

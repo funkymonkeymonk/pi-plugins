@@ -1,14 +1,14 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
-	scanDocs,
 	formatReviewReport,
-	generateReorganizationPlan,
 	generateLandingTemplate,
+	generateReorganizationPlan,
+	scanDocs,
 } from "./scanner.js";
-import type { DocReviewReport, DocClassification } from "./types.js";
+import type { DocReviewReport } from "./types.js";
 
 function createTempDir(): string {
 	return mkdtempSync(join(tmpdir(), "pi-docs-test-"));
@@ -65,10 +65,7 @@ describe("scanner", () => {
 		it("classifies reference by path", () => {
 			const refDir = join(tempDir, "reference");
 			mkdirSync(refDir);
-			writeFileSync(
-				join(refDir, "api.md"),
-				"# API\n\nFunction reference.\n",
-			);
+			writeFileSync(join(refDir, "api.md"), "# API\n\nFunction reference.\n");
 			const report = scanDocs(tempDir);
 			expect(report.classifications[0].quadrant).toBe("reference");
 			expect(report.quadrantCounts.reference).toBe(1);
@@ -89,7 +86,7 @@ describe("scanner", () => {
 		it("classifies tutorial by content when path is ambiguous", () => {
 			writeFileSync(
 				join(tempDir, "guide.md"),
-				"# Getting Started\n\nWe will learn how to use this tool. First, do x. Now, do y.\n\n\`\`\`bash\nrun\n\`\`\`\n",
+				"# Getting Started\n\nWe will learn how to use this tool. First, do x. Now, do y.\n\n```bash\nrun\n```\n",
 			);
 			const report = scanDocs(tempDir);
 			expect(report.classifications[0].quadrant).toBe("tutorial");
@@ -107,7 +104,7 @@ describe("scanner", () => {
 		it("classifies reference by content", () => {
 			writeFileSync(
 				join(tempDir, "cmd.md"),
-				"# Commands\n\n- \`start\` - start the server\n- \`stop\` - stop the server\n",
+				"# Commands\n\n- `start` - start the server\n- `stop` - stop the server\n",
 			);
 			const report = scanDocs(tempDir);
 			expect(report.classifications[0].quadrant).toBe("reference");
@@ -116,13 +113,24 @@ describe("scanner", () => {
 		it("flags short documents", () => {
 			writeFileSync(join(tempDir, "short.md"), "# Hi\n");
 			const report = scanDocs(tempDir);
-			expect(report.classifications[0].issues.some((i) => i.category === "completeness")).toBe(true);
+			expect(
+				report.classifications[0].issues.some(
+					(i) => i.category === "completeness",
+				),
+			).toBe(true);
 		});
 
 		it("flags documents without headings", () => {
-			writeFileSync(join(tempDir, "no-headings.md"), "Just some text without any structure.\n");
+			writeFileSync(
+				join(tempDir, "no-headings.md"),
+				"Just some text without any structure.\n",
+			);
 			const report = scanDocs(tempDir);
-			expect(report.classifications[0].issues.some((i) => i.message.includes("No headings"))).toBe(true);
+			expect(
+				report.classifications[0].issues.some((i) =>
+					i.message.includes("No headings"),
+				),
+			).toBe(true);
 		});
 
 		it("skips node_modules and other ignored dirs", () => {
@@ -134,7 +142,10 @@ describe("scanner", () => {
 		});
 
 		it("calculates totalWords correctly", () => {
-			writeFileSync(join(tempDir, "words.md"), "# Title\n\none two three four five\n");
+			writeFileSync(
+				join(tempDir, "words.md"),
+				"# Title\n\none two three four five\n",
+			);
 			const report = scanDocs(tempDir);
 			expect(report.totalWords).toBeGreaterThanOrEqual(5);
 		});
@@ -156,7 +167,9 @@ describe("scanner", () => {
 			mkdirSync(tutDir);
 			writeFileSync(join(tutDir, "lesson.md"), "# Lesson\n\nContent.\n");
 			const report = scanDocs(tempDir);
-			expect(report.gaps.some((g) => g.message.includes("landing page"))).toBe(true);
+			expect(report.gaps.some((g) => g.message.includes("landing page"))).toBe(
+				true,
+			);
 		});
 	});
 
@@ -167,7 +180,13 @@ describe("scanner", () => {
 				totalFiles: 3,
 				totalWords: 100,
 				classifications: [],
-				quadrantCounts: { tutorial: 1, howto: 1, reference: 1, explanation: 0, unknown: 0 },
+				quadrantCounts: {
+					tutorial: 1,
+					howto: 1,
+					reference: 1,
+					explanation: 0,
+					unknown: 0,
+				},
 				gaps: [],
 				issues: [],
 				score: 75,
@@ -183,7 +202,13 @@ describe("scanner", () => {
 				totalFiles: 1,
 				totalWords: 50,
 				classifications: [],
-				quadrantCounts: { tutorial: 1, howto: 0, reference: 0, explanation: 0, unknown: 0 },
+				quadrantCounts: {
+					tutorial: 1,
+					howto: 0,
+					reference: 0,
+					explanation: 0,
+					unknown: 0,
+				},
 				gaps: [],
 				issues: [],
 				score: 80,
@@ -199,7 +224,13 @@ describe("scanner", () => {
 				totalFiles: 0,
 				totalWords: 0,
 				classifications: [],
-				quadrantCounts: { tutorial: 0, howto: 0, reference: 0, explanation: 0, unknown: 0 },
+				quadrantCounts: {
+					tutorial: 0,
+					howto: 0,
+					reference: 0,
+					explanation: 0,
+					unknown: 0,
+				},
 				gaps: [
 					{ quadrant: "tutorial", message: "No tutorials", priority: "high" },
 				],
@@ -239,9 +270,17 @@ describe("scanner", () => {
 						],
 					},
 				],
-				quadrantCounts: { tutorial: 0, howto: 0, reference: 0, explanation: 0, unknown: 1 },
+				quadrantCounts: {
+					tutorial: 0,
+					howto: 0,
+					reference: 0,
+					explanation: 0,
+					unknown: 1,
+				},
 				gaps: [],
-				issues: [{ severity: "error", message: "No headings", category: "structure" }],
+				issues: [
+					{ severity: "error", message: "No headings", category: "structure" },
+				],
 				score: 90,
 			};
 			const formatted = formatReviewReport(report);
@@ -307,7 +346,9 @@ describe("scanner", () => {
 			writeFileSync(join(tempDir, "tut.md"), "# Tutorial\n\nStep 1.\n");
 			const plan = generateReorganizationPlan(tempDir);
 			expect(plan.newFiles.length).toBeGreaterThan(0);
-			expect(plan.newFiles.some((f) => f.path.includes("README.md"))).toBe(true);
+			expect(plan.newFiles.some((f) => f.path.includes("README.md"))).toBe(
+				true,
+			);
 		});
 	});
 });

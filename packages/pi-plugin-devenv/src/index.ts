@@ -1,8 +1,11 @@
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { registerTools } from "./tools.js";
+import type {
+	ExtensionAPI,
+	ExtensionContext,
+} from "@earendil-works/pi-coding-agent";
 import { registerCommands } from "./commands.js";
 import { isDevenvProject } from "./devenv.js";
-import type { DevenvProject, DevenvPluginState } from "./types.js";
+import { registerTools } from "./tools.js";
+import type { DevenvPluginState, DevenvProject } from "./types.js";
 
 const STATE_TYPE = "pi-plugin-devenv";
 
@@ -38,7 +41,10 @@ export default function (pi: ExtensionAPI) {
 	const autoDetectProject = async (ctx: ExtensionContext) => {
 		if (await isDevenvProject(ctx.cwd)) {
 			if (!projects.find((p) => p.path === ctx.cwd)) {
-				projects.push({ path: ctx.cwd, name: ctx.cwd.split("/").pop() || ctx.cwd });
+				projects.push({
+					path: ctx.cwd,
+					name: ctx.cwd.split("/").pop() || ctx.cwd,
+				});
 				saveState();
 			}
 		}
@@ -56,7 +62,7 @@ export default function (pi: ExtensionAPI) {
 
 	// Provide getters/setters for tools
 	const getProjects = () => projects;
-	const setProjects = (newProjects: DevenvProject[]) => {
+	const _setProjects = (newProjects: DevenvProject[]) => {
 		projects = newProjects;
 		saveState();
 	};

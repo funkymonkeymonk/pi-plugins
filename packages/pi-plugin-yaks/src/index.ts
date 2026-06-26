@@ -1,8 +1,11 @@
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { registerTools } from "./tools.js";
+import type {
+	ExtensionAPI,
+	ExtensionContext,
+} from "@earendil-works/pi-coding-agent";
 import { registerCommands } from "./commands.js";
-import { isYaksRepo, getGitRemoteName } from "./yx.js";
+import { registerTools } from "./tools.js";
 import type { YakRepo, YaksPluginState } from "./types.js";
+import { getGitRemoteName, isYaksRepo } from "./yx.js";
 
 const STATE_TYPE = "pi-plugin-yaks";
 

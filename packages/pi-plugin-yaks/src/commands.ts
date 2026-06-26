@@ -1,8 +1,23 @@
-import { Container, matchesKey, Key, SelectList, Text, type SelectItem } from "@earendil-works/pi-tui";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import {
+	Container,
+	Key,
+	matchesKey,
+	type SelectItem,
+	SelectList,
+	Text,
+} from "@earendil-works/pi-tui";
 import { YaksTreeComponent } from "./tui/yaks-tree.js";
-import { yxAdd, yxDone, yxList, yxStart, yxSync, isYaksRepo, getGitRemoteName } from "./yx.js";
 import type { YakNode, YakRepo } from "./types.js";
+import {
+	getGitRemoteName,
+	isYaksRepo,
+	yxAdd,
+	yxDone,
+	yxList,
+	yxStart,
+	yxSync,
+} from "./yx.js";
 
 export function registerCommands(
 	pi: ExtensionAPI,
@@ -32,24 +47,50 @@ export function registerCommands(
 				try {
 					const yaks = await yxList(repo.path);
 					repoYaks.set(repo.path, yaks);
-				} catch (e) {
+				} catch (_e) {
 					repoYaks.set(repo.path, []);
 				}
 			}
 
-			await ctx.ui.custom<void>((tui, theme, _kb, done) => {
-				const component = new YaksTreeComponent(repos, repoYaks, theme, tui, done, async (action, repoPath, yakName) => {
-					try {
-						switch (action) {
-							case "start":
-								await yxStart(repoPath, yakName);
-								ctx.ui.notify(`Started: ${yakName}`, "info");
-								break;
-							case "done":
-								await yxDone(repoPath, yakName);
-								ctx.ui.notify(`Done: ${yakName}`, "info");
-								break;
-							case "refresh": {
+			await ctx.ui.custom<void>(
+				(tui, theme, _kb, done) => {
+					const component = new YaksTreeComponent(
+						repos,
+						repoYaks,
+						theme,
+						tui,
+						done,
+						async (action, repoPath, yakName) => {
+							try {
+								switch (action) {
+									case "start":
+										await yxStart(repoPath, yakName);
+										ctx.ui.notify(`Started: ${yakName}`, "info");
+										break;
+									case "done":
+										await yxDone(repoPath, yakName);
+										ctx.ui.notify(`Done: ${yakName}`, "info");
+										break;
+									case "refresh": {
+										const newRepoYaks = new Map<string, YakNode[]>();
+										for (const r of getRepos()) {
+											try {
+												const yaks = await yxList(r.path);
+												newRepoYaks.set(r.path, yaks);
+											} catch {
+												newRepoYaks.set(r.path, []);
+											}
+										}
+										component.updateRepos(getRepos(), newRepoYaks);
+										tui.requestRender();
+										ctx.ui.notify("Refreshed", "info");
+										return;
+									}
+									case "select":
+										ctx.ui.notify(`${yakName} (${repoPath})`, "info");
+										break;
+								}
+								// Refresh after action
 								const newRepoYaks = new Map<string, YakNode[]>();
 								for (const r of getRepos()) {
 									try {
@@ -61,38 +102,22 @@ export function registerCommands(
 								}
 								component.updateRepos(getRepos(), newRepoYaks);
 								tui.requestRender();
-								ctx.ui.notify("Refreshed", "info");
-								return;
+							} catch (e: any) {
+								ctx.ui.notify(e.message, "error");
 							}
-							case "select":
-								ctx.ui.notify(`${yakName} (${repoPath})`, "info");
-								break;
-						}
-						// Refresh after action
-						const newRepoYaks = new Map<string, YakNode[]>();
-						for (const r of getRepos()) {
-							try {
-								const yaks = await yxList(r.path);
-								newRepoYaks.set(r.path, yaks);
-							} catch {
-								newRepoYaks.set(r.path, []);
-							}
-						}
-						component.updateRepos(getRepos(), newRepoYaks);
-						tui.requestRender();
-					} catch (e: any) {
-						ctx.ui.notify(e.message, "error");
-					}
-				});
-				return component;
-			}, {
-				overlay: true,
-				overlayOptions: {
-					anchor: "center",
-					width: "90%",
-					maxHeight: "90%",
+						},
+					);
+					return component;
 				},
-			});
+				{
+					overlay: true,
+					overlayOptions: {
+						anchor: "center",
+						width: "90%",
+						maxHeight: "90%",
+					},
+				},
+			);
 		},
 	});
 
@@ -181,7 +206,9 @@ export function registerCommands(
 		getArgumentCompletions: (prefix) => {
 			const actions = ["add", "remove", "list", "sync"];
 			const filtered = actions.filter((a) => a.startsWith(prefix));
-			return filtered.length > 0 ? filtered.map((a) => ({ value: a, label: a })) : null;
+			return filtered.length > 0
+				? filtered.map((a) => ({ value: a, label: a }))
+				: null;
 		},
 		handler: async (args, ctx) => {
 			const parts = args.trim().split(/\s+/);
@@ -196,11 +223,19 @@ export function registerCommands(
 				const items = repos.map((r) => `${r.name} — ${r.path}`);
 				await ctx.ui.custom<void>((tui, theme, _kb, done) => {
 					const container = new Container();
-					container.addChild(new Text(theme.fg("accent", theme.bold("Active Repositories")), 1, 1));
+					container.addChild(
+						new Text(
+							theme.fg("accent", theme.bold("Active Repositories")),
+							1,
+							1,
+						),
+					);
 					for (const item of items) {
 						container.addChild(new Text(theme.fg("text", item), 2, 0));
 					}
-					container.addChild(new Text(theme.fg("dim", "Press Esc to close"), 1, 1));
+					container.addChild(
+						new Text(theme.fg("dim", "Press Esc to close"), 1, 1),
+					);
 					return {
 						render: (w) => container.render(w),
 						invalidate: () => container.invalidate(),
@@ -245,28 +280,42 @@ export function registerCommands(
 						label: r.name,
 						description: r.path,
 					}));
-					const result = await ctx.ui.custom<string | null>((_tui, theme, _kb, done) => {
-						const container = new Container();
-						container.addChild(new Text(theme.fg("accent", theme.bold("Remove Repository")), 1, 1));
-						const list = new SelectList(items, Math.min(items.length, 10), {
-							selectedPrefix: (t) => theme.fg("accent", t),
-							selectedText: (t) => theme.fg("accent", t),
-							description: (t) => theme.fg("muted", t),
-							scrollInfo: (t) => theme.fg("dim", t),
-							noMatch: (t) => theme.fg("dim", t),
-						});
-						list.onSelect = (item) => done(item.value);
-						list.onCancel = () => done(null);
-						container.addChild(list);
-						container.addChild(new Text(theme.fg("dim", "↑↓ navigate • enter select • esc cancel"), 1, 0));
-						return {
-							render: (w) => container.render(w),
-							invalidate: () => container.invalidate(),
-							handleInput: (data) => {
-								list.handleInput?.(data);
-							},
-						};
-					});
+					const result = await ctx.ui.custom<string | null>(
+						(_tui, theme, _kb, done) => {
+							const container = new Container();
+							container.addChild(
+								new Text(
+									theme.fg("accent", theme.bold("Remove Repository")),
+									1,
+									1,
+								),
+							);
+							const list = new SelectList(items, Math.min(items.length, 10), {
+								selectedPrefix: (t) => theme.fg("accent", t),
+								selectedText: (t) => theme.fg("accent", t),
+								description: (t) => theme.fg("muted", t),
+								scrollInfo: (t) => theme.fg("dim", t),
+								noMatch: (t) => theme.fg("dim", t),
+							});
+							list.onSelect = (item) => done(item.value);
+							list.onCancel = () => done(null);
+							container.addChild(list);
+							container.addChild(
+								new Text(
+									theme.fg("dim", "↑↓ navigate • enter select • esc cancel"),
+									1,
+									0,
+								),
+							);
+							return {
+								render: (w) => container.render(w),
+								invalidate: () => container.invalidate(),
+								handleInput: (data) => {
+									list.handleInput?.(data);
+								},
+							};
+						},
+					);
 					if (result) {
 						const newRepos = repos.filter((r) => r.path !== result);
 						setRepos(newRepos);
@@ -274,7 +323,9 @@ export function registerCommands(
 					}
 					return;
 				}
-				const newRepos = getRepos().filter((r) => r.path !== path && r.name !== path);
+				const newRepos = getRepos().filter(
+					(r) => r.path !== path && r.name !== path,
+				);
 				setRepos(newRepos);
 				ctx.ui.notify(`Removed repo`, "info");
 				return;
@@ -286,7 +337,10 @@ export function registerCommands(
 					try {
 						await yxSync(repo.path);
 					} catch (e: any) {
-						ctx.ui.notify(`Sync failed for ${repo.name}: ${e.message}`, "error");
+						ctx.ui.notify(
+							`Sync failed for ${repo.name}: ${e.message}`,
+							"error",
+						);
 					}
 				}
 				ctx.ui.notify("Sync complete", "info");

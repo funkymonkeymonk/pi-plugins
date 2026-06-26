@@ -1,8 +1,8 @@
-import { Type } from "typebox";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
-import { captureSnapshot, formatSnapshot, hasVcs } from "./vcs.js";
+import { Type } from "typebox";
 import type { SessionCheckpoint } from "./types.js";
+import { captureSnapshot, formatSnapshot, hasVcs } from "./vcs.js";
 
 export function registerTools(
 	pi: ExtensionAPI,
@@ -12,9 +12,12 @@ export function registerTools(
 	pi.registerTool({
 		name: "vcs_checkpoint",
 		label: "VCS Checkpoint",
-		description: "Create a named checkpoint linking current session point to VCS state. Use after meaningful changes.",
+		description:
+			"Create a named checkpoint linking current session point to VCS state. Use after meaningful changes.",
 		parameters: Type.Object({
-			label: Type.String({ description: "Human-readable label (e.g., 'before-refactor')" }),
+			label: Type.String({
+				description: "Human-readable label (e.g., 'before-refactor')",
+			}),
 		}),
 		promptSnippet: "Create a named VCS checkpoint",
 		promptGuidelines: [
@@ -26,7 +29,9 @@ export function registerTools(
 			const cwd = getCwd();
 			if (!hasVcs(cwd)) {
 				return {
-					content: [{ type: "text", text: "No VCS detected in current directory" }],
+					content: [
+						{ type: "text", text: "No VCS detected in current directory" },
+					],
 					details: { error: "no vcs" },
 				};
 			}
@@ -58,10 +63,16 @@ export function registerTools(
 		},
 
 		renderResult(result, _options, theme, _context) {
-			const details = result.details as { checkpoint?: SessionCheckpoint; error?: string } | undefined;
+			const details = result.details as
+				| { checkpoint?: SessionCheckpoint; error?: string }
+				| undefined;
 			if (!details) return new Text("", 0, 0);
 			if (details.error) {
-				return new Text(theme.fg("error", `Checkpoint failed: ${details.error}`), 0, 0);
+				return new Text(
+					theme.fg("error", `Checkpoint failed: ${details.error}`),
+					0,
+					0,
+				);
 			}
 			const cp = details.checkpoint;
 			if (!cp) return new Text("", 0, 0);
@@ -78,7 +89,8 @@ export function registerTools(
 	pi.registerTool({
 		name: "vcs_state",
 		label: "VCS State",
-		description: "Show current version control state (revision, bookmarks, description)",
+		description:
+			"Show current version control state (revision, bookmarks, description)",
 		parameters: Type.Object({}),
 		async execute(_toolCallId, _params, _signal, _onUpdate, _ctx) {
 			const cwd = getCwd();
@@ -102,7 +114,9 @@ export function registerTools(
 		},
 
 		renderResult(result, _options, theme, _context) {
-			const details = result.details as { snapshot?: import("./types.js").VcsSnapshot; error?: string } | undefined;
+			const details = result.details as
+				| { snapshot?: import("./types.js").VcsSnapshot; error?: string }
+				| undefined;
 			if (!details || details.error) {
 				return new Text(theme.fg("dim", "No VCS"), 0, 0);
 			}
@@ -111,7 +125,9 @@ export function registerTools(
 			return new Text(
 				theme.fg("muted", `${snap.type}: `) +
 					theme.fg("accent", snap.revision) +
-					(snap.bookmarks?.length ? theme.fg("dim", ` (${snap.bookmarks.join(", ")})`) : ""),
+					(snap.bookmarks?.length
+						? theme.fg("dim", ` (${snap.bookmarks.join(", ")})`)
+						: ""),
 				0,
 				0,
 			);

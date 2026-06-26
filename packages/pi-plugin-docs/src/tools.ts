@@ -1,23 +1,49 @@
-import { Type } from "typebox";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
-import { scanDocs, formatReviewReport, generateReorganizationPlan, generateLandingTemplate } from "./scanner.js";
-import { QUADRANT_INFO, type DiataxisQuadrant, getQualityChecklist } from "./diataxis.js";
+import { Type } from "typebox";
+import {
+	type DiataxisQuadrant,
+	getQualityChecklist,
+	QUADRANT_INFO,
+} from "./diataxis.js";
+import {
+	formatReviewReport,
+	generateReorganizationPlan,
+	scanDocs,
+} from "./scanner.js";
 import type { DocReviewReport } from "./types.js";
 
 const DOCS_REVIEW_PARAMS = Type.Object({
-	docsDir: Type.Optional(Type.String({ description: "Path to docs directory (defaults to docs/ or ./)" })),
-	format: Type.Optional(Type.String({ description: "Output format: markdown or json", default: "markdown" })),
+	docsDir: Type.Optional(
+		Type.String({
+			description: "Path to docs directory (defaults to docs/ or ./)",
+		}),
+	),
+	format: Type.Optional(
+		Type.String({
+			description: "Output format: markdown or json",
+			default: "markdown",
+		}),
+	),
 });
 
 const DOCS_UPDATE_PARAMS = Type.Object({
 	branch: Type.String({ description: "Branch/bookmark/PR to compare against" }),
-	docsDir: Type.Optional(Type.String({ description: "Path to docs directory" })),
+	docsDir: Type.Optional(
+		Type.String({ description: "Path to docs directory" }),
+	),
 });
 
 const DOCS_REORGANIZE_PARAMS = Type.Object({
-	docsDir: Type.Optional(Type.String({ description: "Path to docs directory" })),
-	dryRun: Type.Optional(Type.Boolean({ description: "Show plan without making changes", default: true })),
+	docsDir: Type.Optional(
+		Type.String({ description: "Path to docs directory" }),
+	),
+	dryRun: Type.Optional(
+		Type.Boolean({
+			description: "Show plan without making changes",
+			default: true,
+		}),
+	),
 });
 
 export function resolveDocsDir(cwd: string, docsDir?: string): string {
@@ -36,10 +62,18 @@ export function resolveDocsDir(cwd: string, docsDir?: string): string {
 function getVcsChanges(cwd: string, branch: string): string {
 	const { execSync } = require("node:child_process");
 	try {
-		return execSync(`jj diff --from ${branch} --to @ --stat`, { cwd, encoding: "utf-8", timeout: 10000 });
+		return execSync(`jj diff --from ${branch} --to @ --stat`, {
+			cwd,
+			encoding: "utf-8",
+			timeout: 10000,
+		});
 	} catch {}
 	try {
-		return execSync(`git diff --stat ${branch}...HEAD`, { cwd, encoding: "utf-8", timeout: 10000 });
+		return execSync(`git diff --stat ${branch}...HEAD`, {
+			cwd,
+			encoding: "utf-8",
+			timeout: 10000,
+		});
 	} catch {}
 	return "Could not detect changes. Ensure branch/bookmark exists.";
 }
@@ -48,7 +82,8 @@ export function registerDocsTools(pi: ExtensionAPI, getCwd: () => string) {
 	pi.registerTool({
 		name: "docs_review",
 		label: "Docs Review",
-		description: "Review documentation for Diátaxis completeness. Analyzes docs directory, classifies files into the four quadrants (tutorials, how-to guides, reference, explanation), detects anti-patterns, identifies gaps, and scores overall quality.",
+		description:
+			"Review documentation for Diátaxis completeness. Analyzes docs directory, classifies files into the four quadrants (tutorials, how-to guides, reference, explanation), detects anti-patterns, identifies gaps, and scores overall quality.",
 		parameters: DOCS_REVIEW_PARAMS,
 		promptSnippet: "Review documentation following the Diátaxis framework",
 		promptGuidelines: [
@@ -77,18 +112,24 @@ export function registerDocsTools(pi: ExtensionAPI, getCwd: () => string) {
 		},
 
 		renderResult(result, { expanded }, theme, _context) {
-			const details = result.details as { report?: DocReviewReport } | undefined;
+			const details = result.details as
+				| { report?: DocReviewReport }
+				| undefined;
 			if (!details?.report) return new Text(theme.fg("dim", "No report"), 0, 0);
 
 			const report = details.report;
 			const score = report.score;
-			const scoreColor = score >= 80 ? "success" : score >= 60 ? "warning" : "error";
+			const scoreColor =
+				score >= 80 ? "success" : score >= 60 ? "warning" : "error";
 
 			if (!expanded) {
 				return new Text(
 					theme.fg("muted", `Docs: `) +
 						theme.fg(scoreColor, `${score}/100`) +
-						theme.fg("dim", ` | ${report.totalFiles} files | ${report.gaps.length} gaps | ${report.issues.filter((i) => i.severity !== "info").length} issues`),
+						theme.fg(
+							"dim",
+							` | ${report.totalFiles} files | ${report.gaps.length} gaps | ${report.issues.filter((i) => i.severity !== "info").length} issues`,
+						),
 					0,
 					0,
 				);
@@ -114,7 +155,8 @@ export function registerDocsTools(pi: ExtensionAPI, getCwd: () => string) {
 	pi.registerTool({
 		name: "docs_update",
 		label: "Docs Update",
-		description: "Analyze code changes in a branch/bookmark/PR and suggest documentation updates. Identifies which Diátaxis quadrants need updates based on changed files.",
+		description:
+			"Analyze code changes in a branch/bookmark/PR and suggest documentation updates. Identifies which Diátaxis quadrants need updates based on changed files.",
 		parameters: DOCS_UPDATE_PARAMS,
 		promptSnippet: "Suggest documentation updates for branch changes",
 		promptGuidelines: [
@@ -154,23 +196,36 @@ export function registerDocsTools(pi: ExtensionAPI, getCwd: () => string) {
 			}
 
 			const hasNewFiles = changes.includes("A\t") || changes.includes("added");
-			const hasAPIChanges = /(api|endpoint|route|controller|handler|method|function)/i.test(changes);
-			const hasConfigChanges = /(config|setting|option|flag|env)/i.test(changes);
-			const hasUIChanges = /(ui|component|page|view|template)/i.test(changes);
-			const hasBreakingChanges = /(breaking|deprecat|remov|delet)/i.test(changes);
+			const hasAPIChanges =
+				/(api|endpoint|route|controller|handler|method|function)/i.test(
+					changes,
+				);
+			const hasConfigChanges = /(config|setting|option|flag|env)/i.test(
+				changes,
+			);
+			const _hasUIChanges = /(ui|component|page|view|template)/i.test(changes);
+			const hasBreakingChanges = /(breaking|deprecat|remov|delet)/i.test(
+				changes,
+			);
 
 			if (hasNewFiles) {
 				lines.push("### 🆕 New Features Detected");
-				lines.push("- [ ] **Tutorial**: Add a step to the getting-started guide or create a new tutorial");
+				lines.push(
+					"- [ ] **Tutorial**: Add a step to the getting-started guide or create a new tutorial",
+				);
 				lines.push("- [ ] **How-to Guide**: Create 'How to use [new feature]'");
-				lines.push("- [ ] **Reference**: Document API/options for the new feature");
+				lines.push(
+					"- [ ] **Reference**: Document API/options for the new feature",
+				);
 				lines.push("");
 			}
 
 			if (hasAPIChanges) {
 				lines.push("### 🔌 API Changes Detected");
 				lines.push("- [ ] **Reference**: Update API reference docs");
-				lines.push("- [ ] **How-to Guide**: Update any guides that use changed endpoints/methods");
+				lines.push(
+					"- [ ] **How-to Guide**: Update any guides that use changed endpoints/methods",
+				);
 				lines.push("");
 			}
 
@@ -184,7 +239,9 @@ export function registerDocsTools(pi: ExtensionAPI, getCwd: () => string) {
 			if (hasBreakingChanges) {
 				lines.push("### ⚠️ Breaking Changes Detected");
 				lines.push("- [ ] **How-to Guide**: Add migration guide");
-				lines.push("- [ ] **Explanation**: Document rationale for breaking changes");
+				lines.push(
+					"- [ ] **Explanation**: Document rationale for breaking changes",
+				);
 				lines.push("- [ ] **Tutorial**: Update getting-started if affected");
 				lines.push("");
 			}
@@ -199,7 +256,12 @@ export function registerDocsTools(pi: ExtensionAPI, getCwd: () => string) {
 			}
 
 			lines.push(`## Diátaxis Quadrant Checklist`);
-			for (const q of ["tutorial", "howto", "reference", "explanation"] as DiataxisQuadrant[]) {
+			for (const q of [
+				"tutorial",
+				"howto",
+				"reference",
+				"explanation",
+			] as DiataxisQuadrant[]) {
 				const info = QUADRANT_INFO[q];
 				lines.push(`### ${info.label}`);
 				for (const check of getQualityChecklist(q).slice(0, 4)) {
@@ -218,7 +280,8 @@ export function registerDocsTools(pi: ExtensionAPI, getCwd: () => string) {
 	pi.registerTool({
 		name: "docs_reorganize",
 		label: "Docs Reorganize",
-		description: "Generate and optionally apply a Diátaxis-compliant documentation structure. Creates standard directories (tutorials/, how-to/, reference/, explanation/) and suggests file moves. Run with dryRun=true first.",
+		description:
+			"Generate and optionally apply a Diátaxis-compliant documentation structure. Creates standard directories (tutorials/, how-to/, reference/, explanation/) and suggests file moves. Run with dryRun=true first.",
 		parameters: DOCS_REORGANIZE_PARAMS,
 		promptSnippet: "Reorganize docs to follow Diátaxis structure",
 		promptGuidelines: [
@@ -238,7 +301,9 @@ export function registerDocsTools(pi: ExtensionAPI, getCwd: () => string) {
 			const lines: string[] = [];
 			lines.push(`# Documentation Reorganization Plan`);
 			lines.push("");
-			lines.push(`Mode: ${params.dryRun !== false ? "**DRY RUN** (no changes)" : "**APPLYING CHANGES**"}`);
+			lines.push(
+				`Mode: ${params.dryRun !== false ? "**DRY RUN** (no changes)" : "**APPLYING CHANGES**"}`,
+			);
 			lines.push("");
 
 			if (plan.hasStandardStructure) {
