@@ -31,6 +31,11 @@ function isDocFile(path: string): boolean {
 	return DOC_EXTENSIONS.includes(extname(path).toLowerCase());
 }
 
+function isLandingPageFile(name: string): boolean {
+	const lower = name.toLowerCase();
+	return lower === "index.md" || lower === "readme.md" || lower === "index";
+}
+
 function walkDir(
 	dir: string,
 	baseDir: string,
@@ -255,6 +260,7 @@ function checkIssues(
 	file: DocFile,
 	quadrant: DiataxisQuadrant | "unknown",
 	detectedByPath: boolean,
+	isLandingPage: boolean,
 ): DocIssue[] {
 	const issues: DocIssue[] = [];
 	const content = file.content;
@@ -279,7 +285,7 @@ function checkIssues(
 	const hasAnalogy = /(analogous to|similar to|like a|is like)/i.test(content);
 
 	// Universal issues
-	if (file.wordCount < 100) {
+	if (!isLandingPage && file.wordCount < 100) {
 		issues.push({
 			severity: "warning",
 			message: `Very short (${file.wordCount} words) - may not adequately cover its topic`,
@@ -295,6 +301,21 @@ function checkIssues(
 		});
 	}
 
+	// Agent-focused quality: avoid vague language
+	if (
+		!isLandingPage &&
+		/(\betc\.?\b|\bvarious\b|\bseveral\b|\bsome\b|\bmany\b|\bthings?\b|\bstuff\b)/i.test(
+			content,
+		)
+	) {
+		issues.push({
+			severity: "info",
+			message:
+				"Avoid vague language (etc., various, some, things) so agents can act precisely",
+			category: "content",
+		});
+	}
+
 	if (quadrant === "unknown" && !detectedByPath) {
 		issues.push({
 			severity: "warning",
@@ -304,6 +325,41 @@ function checkIssues(
 	}
 
 	if (quadrant === "unknown") return issues;
+
+	// Landing pages are navigation aids, not full quadrant documents
+	if (isLandingPage) {
+		if (file.wordCount < 30) {
+			issues.push({
+				severity: "warning",
+				message: `Landing page is very short (${file.wordCount} words) - should introduce the section and list documents`,
+				category: "completeness",
+			});
+		}
+		if (!content.match(/^#+\s*(in this section|documents|contents)/im)) {
+			issues.push({
+				severity: "warning",
+				message:
+					"Landing page should have a section listing the documents in this quadrant",
+				category: "structure",
+			});
+		}
+		if ((content.match(/^\s*[-*]\s+\[.*\]\(.*\)/gm) || []).length < 2) {
+			issues.push({
+				severity: "info",
+				message: "Landing page should link to at least two documents",
+				category: "structure",
+			});
+		}
+		if (!/related sections|see also|for agents/im.test(content)) {
+			issues.push({
+				severity: "info",
+				message:
+					"Landing page should include cross-references to other sections or agent guidance",
+				category: "content",
+			});
+		}
+		return issues;
+	}
 
 	const _info = QUADRANT_INFO[quadrant];
 
@@ -385,6 +441,16 @@ function checkIssues(
 			});
 		}
 
+		// Agent-focused: how-to guides should have concrete numbered steps
+		if (!/^\d+\./m.test(content) && !/^\s*[-*]\s+/m.test(content)) {
+			issues.push({
+				severity: "warning",
+				message:
+					"How-to guide lacks numbered or bulleted steps - agents need clear action sequences",
+				category: "structure",
+			});
+		}
+
 		// Check for reference creep
 		if (file.wordCount > 2000 && file.codeBlockCount > 5) {
 			const optionCoverage = (
@@ -423,6 +489,16 @@ function checkIssues(
 				message:
 					"Consider structuring with tables or definition lists for easier consultation",
 				category: "style",
+			});
+		}
+
+		// Agent-focused: reference should include concrete examples
+		if (file.codeBlockCount === 0 && !content.includes("Example")) {
+			issues.push({
+				severity: "info",
+				message:
+					"Reference benefits from code examples or concrete values that agents can copy",
+				category: "content",
 			});
 		}
 	}
@@ -537,12 +613,7 @@ function identifyGaps(
 	const quadrants = ["tutorial", "howto", "reference", "explanation"] as const;
 	for (const q of quadrants) {
 		const hasLanding = classifications.some((c) => {
-			const _dir = c.file.relativePath.split("/")[0]?.toLowerCase() || "";
-			return (
-				c.quadrant === q &&
-				(c.file.name.toLowerCase().includes("index") ||
-					c.file.name.toLowerCase().includes("readme"))
-			);
+			return c.quadrant === q && c.isLandingPage;
 		});
 		if (!hasLanding && hasQuadrant(q)) {
 			gaps.push({
@@ -597,11 +668,13 @@ export function scanDocs(docsDir: string): DocReviewReport {
 			reason = fromContent.reason;
 		}
 
-		const issues = checkIssues(file, quadrant, !!fromPath);
+		const isLandingPage = isLandingPageFile(file.name);
+		const issues = checkIssues(file, quadrant, !!fromPath, isLandingPage);
 
 		classifications.push({
 			file,
 			quadrant,
+			isLandingPage,
 			confidence,
 			reason,
 			issues,
@@ -685,8 +758,9 @@ export function formatReviewReport(report: DocReviewReport): string {
 	for (const c of report.classifications) {
 		const info = c.quadrant !== "unknown" ? QUADRANT_INFO[c.quadrant] : null;
 		const label = info ? info.label : "unknown";
+		const landingTag = c.isLandingPage ? " [landing page]" : "";
 		lines.push(
-			`- **${c.file.relativePath}** → ${label} (${Math.round(c.confidence * 100)}%)`,
+			`- **${c.file.relativePath}** → ${label}${landingTag} (${Math.round(c.confidence * 100)}%)`,
 		);
 		lines.push(`  ${c.reason}`);
 		if (c.issues.length > 0) {
@@ -725,9 +799,9 @@ export function generateReorganizationPlan(docsDir: string) {
 		template: string;
 	}[] = [];
 
-	// Suggest moves for classified files
+	// Suggest moves for classified files (skip landing pages)
 	for (const c of report.classifications) {
-		if (c.quadrant === "unknown") continue;
+		if (c.quadrant === "unknown" || c.isLandingPage) continue;
 		const targetDir = c.quadrant === "howto" ? "how-to" : `${c.quadrant}s`;
 		const currentDir = c.file.relativePath.split("/")[0]?.toLowerCase() || "";
 		if (
@@ -763,21 +837,50 @@ export function generateReorganizationPlan(docsDir: string) {
 
 function generateLandingTemplate(quadrant: DiataxisQuadrant): string {
 	const info = QUADRANT_INFO[quadrant];
+	const dir = quadrant === "howto" ? "how-to" : `${quadrant}s`;
+	const related = [
+		quadrant === "tutorial" ? "how-to" : "tutorials",
+		quadrant === "reference" ? "explanation" : "reference",
+	].filter((r) => r !== dir);
+
 	return `# ${info.label}
 
-${info.description}.
+${info.description}. They are ${info.orientedTo.toLowerCase()}.
 
-${info.purpose}.
+## Purpose
 
-## In this section
+${info.purpose}. Use the documents in this section when you ${info.answers.toLowerCase().replace(/\?$/, "")}.
 
-* [Topic A](topic-a.md)
-* [Topic B](topic-b.md)
+## Documents in this section
+
+Add your ${info.label.toLowerCase()} here and list them below:
+
+- [Title of first document](first-document.md) — one-sentence description.
+- [Title of second document](second-document.md) — one-sentence description.
+
+## When to use this section
+
+- ${info.answers}
+- You are ${info.orientedTo.toLowerCase()}.
+
+## Related sections
+
+- [${capitalize(related[0] ?? "tutorials")}](../${related[0] ?? "tutorials"}/index.md)
+- [${capitalize(related[1] ?? "reference")}](../${related[1] ?? "reference"}/index.md)
+- [Explanation](../explanation/index.md)
+
+## For agents
+
+When updating this plugin or project, keep this landing page in sync with the documents in this directory. If you add, remove, or rename a document, update the list above and verify the cross-links still work.
 
 ---
 
-*${info.analogy}*
+*Analogy: ${info.analogy}.*
 `;
+}
+
+function capitalize(s: string): string {
+	return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 export { generateLandingTemplate };

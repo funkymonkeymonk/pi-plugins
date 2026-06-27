@@ -22,6 +22,7 @@ export interface DocFile {
 export interface DocClassification {
 	file: DocFile;
 	quadrant: DiataxisType | "unknown";
+	isLandingPage: boolean;
 	confidence: number; // 0-1
 	reason: string;
 	issues: DocIssue[];

@@ -16,7 +16,7 @@
 		"build": "tsc",
 		"typecheck": "tsc --noEmit",
 		"lint": "biome check src/",
-		"test": "vitest run src/**/*.test.ts",
+		"test": "vitest run --root . src/",
 		"prepublishOnly": "npm run build"
 	},
 	"dependencies": {},

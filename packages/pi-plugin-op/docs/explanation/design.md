@@ -1,0 +1,11 @@
+# Design of pi-plugin-op
+
+pi-plugin-op integrates 1Password secrets with pi while keeping sensitive values out of the LLM context.
+
+## Why keep secrets local?
+
+Language models process conversation transcripts. If a secret value appears in the transcript, it may be retained or logged by the model provider. The plugin avoids this by never exposing the secret value to pi. Instead, it passes secret references through to the 1Password CLI, which resolves them in the local environment.
+
+## References versus values
+
+A secret reference like `op://vault/item/field` is safe to include in commands and tool calls. The actual value is only materialized when the 1Password CLI executes the subprocess. This distinction is similar to how environment variable names are safe to share while their values are not.

@@ -75,6 +75,22 @@ let
       link_dir "$SYSTEM_AGENT/$dir" "$AGENT_DIR/$dir"
     done
 
+    # 3b. Link repo-local skills into the dev agent dir
+    if [[ -d "${projectRoot}/.pi/skills" ]]; then
+      mkdir -p "$AGENT_DIR/skills"
+      for skill in "${projectRoot}/.pi/skills"/*; do
+        [[ -d "$skill" ]] || continue
+        name=$(basename "$skill")
+        dst="$AGENT_DIR/skills/$name"
+        if [[ -e "$dst" ]]; then
+          echo "  ! skill $name already exists (skipping repo version)"
+          continue
+        fi
+        ln -sf "$skill" "$dst"
+        echo "  + skill $name"
+      done
+    fi
+
     # 4. Extensions: system extensions first, then overlay repo plugins
     mkdir -p "$AGENT_DIR/extensions"
     link_dir "$SYSTEM_AGENT/extensions" "$AGENT_DIR/extensions"
@@ -189,6 +205,12 @@ in
       exec pi-dev "$@"
     '';
 
+    # Run pi with only op plugin
+    "pi-op".exec = ''
+      export PI_DEV_PLUGINS=pi-plugin-op
+      exec pi-dev "$@"
+    '';
+
     # Quick typecheck of all packages (informational; pi types are runtime-only)
     "tc".exec = ''
       for pkg in packages/*/; do
@@ -208,6 +230,35 @@ in
         npm run lint
         echo "=== Typechecking (informational) ==="
         tc
+        echo "=== Done ==="
+      '';
+    };
+
+    "check:test" = {
+      description = "Run unit tests across all packages";
+      exec = ''
+        npm run test --workspaces
+      '';
+    };
+
+    "check:coverage" = {
+      description = "Run tests with coverage thresholds";
+      exec = ''
+        npm run test:coverage
+      '';
+    };
+
+    "check:all" = {
+      description = "Run lint, typecheck, tests, and build";
+      exec = ''
+        echo "=== Lint ==="
+        npm run lint
+        echo "=== Typecheck ==="
+        npm run typecheck --workspaces
+        echo "=== Test with coverage ==="
+        npm run test:coverage
+        echo "=== Build ==="
+        npm run build --workspaces
         echo "=== Done ==="
       '';
     };
@@ -252,6 +303,14 @@ in
       '';
     };
 
+    "pi:dev-op" = {
+      description = "Launch pi with only pi-plugin-op";
+      exec = ''
+        export PI_DEV_PLUGINS=pi-plugin-op
+        exec pi-dev
+      '';
+    };
+
     "pi:clean" = {
       description = "Remove merged pi-agent dev directory";
       exec = ''
@@ -272,6 +331,7 @@ in
     echo "    pi-sessions          pi with only pi-plugin-sessions"
     echo "    pi-docs              pi with only pi-plugin-docs"
     echo "    pi-devenv            pi with only pi-plugin-devenv"
+    echo "    pi-op                pi with only pi-plugin-op"
     echo "    pi-both              pi with yaks + sessions"
     echo "    pi-dev               low-level: run pi with merged config"
     echo "    pi-dev-ext <name>    run pi with single extension directly (no config merge)"
@@ -285,11 +345,15 @@ in
     echo ""
     echo "  Devenv tasks:"
     echo "    devenv tasks run check:lint         lint + typecheck"
+    echo "    devenv tasks run check:test         run unit tests"
+    echo "    devenv tasks run check:coverage     run tests with coverage thresholds"
+    echo "    devenv tasks run check:all          lint + typecheck + coverage + build"
     echo "    devenv tasks run pi:dev             launch pi with all plugins"
     echo "    devenv tasks run pi:dev-yaks        launch pi with yaks only"
     echo "    devenv tasks run pi:dev-sessions    launch pi with sessions only"
     echo "    devenv tasks run pi:dev-docs        launch pi with docs only"
     echo "    devenv tasks run pi:dev-devenv      launch pi with devenv only"
+    echo "    devenv tasks run pi:dev-op          launch pi with op only"
     echo "    devenv tasks run pi:clean           remove merged config"
     echo ""
     echo "  Your local pi config: $HOME/.pi/agent"

@@ -21,14 +21,14 @@ export class PiPlugins {
 			results.push(`⚠️  typecheck issues:\n${e.message}`);
 		}
 
-		// Test
+		// Test with coverage thresholds
 		try {
 			const testOut = await base
-				.withExec(["npm", "run", "test"])
+				.withExec(["npm", "run", "test:coverage"])
 				.stdout();
-			results.push("✅ test passed");
+			results.push("✅ test with coverage passed");
 		} catch (e: any) {
-			results.push(`❌ test failed:\n${e.message}`);
+			results.push(`❌ test/coverage failed:\n${e.message}`);
 			throw new Error(results.join("\n"));
 		}
 
@@ -46,12 +46,12 @@ export class PiPlugins {
 	}
 
 	/**
-	 * Run tests only
+	 * Run tests with coverage thresholds
 	 */
 	@func()
 	async test(source: Directory): Promise<string> {
 		const base = await this.nodeBase(source);
-		return base.withExec(["npm", "run", "test"]).stdout();
+		return base.withExec(["npm", "run", "test:coverage"]).stdout();
 	}
 
 	/**

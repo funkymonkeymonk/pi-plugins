@@ -1,0 +1,35 @@
+{
+	"name": "pi-plugin-repos",
+	"version": "0.1.0",
+	"description": "Pi plugin for multi-repo context management - search, navigate, and add filesystem directories/repos to your working context",
+	"keywords": [
+		"pi-package"
+	],
+	"main": "./dist/index.js",
+	"types": "./dist/index.d.ts",
+	"files": [
+		"dist",
+		"src",
+		"README.md"
+	],
+	"scripts": {
+		"build": "tsc",
+		"typecheck": "tsc --noEmit",
+		"lint": "biome check src/",
+		"test": "vitest run --root . src/",
+		"prepublishOnly": "npm run build"
+	},
+	"dependencies": {},
+	"devDependencies": {
+		"@earendil-works/pi-coding-agent": "^0.75.0",
+		"@earendil-works/pi-ai": "^0.75.0",
+		"@earendil-works/pi-tui": "^0.75.0",
+		"typebox": "^1.1.0",
+		"typescript": "^5.6.0"
+	},
+	"pi": {
+		"extensions": [
+			"./src/index.ts"
+		]
+	}
+}

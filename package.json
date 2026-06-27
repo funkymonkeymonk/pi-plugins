@@ -1,25 +1,43 @@
 {
-  "name": "pi-plugins",
-  "version": "0.0.1",
-  "private": true,
-  "description": "Monorepo of pi coding agent plugins",
-  "workspaces": [
-    "packages/*"
-  ],
-  "scripts": {
-    "build": "npm run build --workspaces",
-    "lint": "npm run lint --workspaces",
-    "typecheck": "npm run typecheck --workspaces",
-    "test": "vitest run",
-    "changeset": "changeset",
-    "version-packages": "changeset version",
-    "publish-packages": "changeset publish"
-  },
-  "devDependencies": {
-    "@biomejs/biome": "^2.5.1",
-    "@changesets/cli": "^2.31.0",
-    "@dagger.io/dagger": "^0.21.7",
-    "typescript": "^5.6.0",
-    "vitest": "^4.1.9"
-  }
+	"name": "pi-plugins",
+	"version": "0.0.1",
+	"private": true,
+	"description": "Monorepo of pi coding agent plugins",
+	"keywords": [
+		"pi-package"
+	],
+	"workspaces": [
+		"packages/*"
+	],
+	"pi": {
+		"extensions": [
+			"./packages/pi-plugin-devenv/src/index.ts",
+			"./packages/pi-plugin-docs/src/index.ts",
+			"./packages/pi-plugin-op/src/index.ts",
+			"./packages/pi-plugin-repos/src/index.ts",
+			"./packages/pi-plugin-sessions/src/index.ts",
+			"./packages/pi-plugin-yaks/src/index.ts"
+		],
+		"skills": [
+			"./.pi/skills"
+		]
+	},
+	"scripts": {
+		"build": "npm run build --workspaces",
+		"lint": "npm run lint --workspaces",
+		"typecheck": "npm run typecheck --workspaces",
+		"test": "vitest run",
+		"test:coverage": "vitest run --coverage",
+		"changeset": "changeset",
+		"version-packages": "changeset version",
+		"publish-packages": "changeset publish"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "^2.5.1",
+		"@changesets/cli": "^2.31.0",
+		"@dagger.io/dagger": "^0.21.7",
+		"@vitest/coverage-v8": "^4.1.9",
+		"typescript": "^5.6.0",
+		"vitest": "^4.1.9"
+	}
 }

@@ -83,6 +83,34 @@ describe("scanner", () => {
 			expect(report.quadrantCounts.explanation).toBe(1);
 		});
 
+		it("classifies index.md as a landing page", () => {
+			const tutorialsDir = join(tempDir, "tutorials");
+			mkdirSync(tutorialsDir);
+			writeFileSync(
+				join(tutorialsDir, "index.md"),
+				"# Tutorials\n\nLearning-oriented lessons.\n\n## Documents in this section\n\n- [Getting Started](getting-started.md)\n- [Creating a Plugin](creating-a-plugin.md)\n\n## Related sections\n\n- [How-to Guides](../how-to/index.md)\n\n## For agents\n\nKeep this page in sync.\n",
+			);
+			const report = scanDocs(tempDir);
+			expect(report.classifications[0].quadrant).toBe("tutorial");
+			expect(report.classifications[0].isLandingPage).toBe(true);
+			expect(report.classifications[0].issues.length).toBe(0);
+		});
+
+		it("does not penalize short landing pages with required structure", () => {
+			const howtoDir = join(tempDir, "how-to");
+			mkdirSync(howtoDir);
+			writeFileSync(
+				join(howtoDir, "index.md"),
+				"# How-to Guides\n\nProblem-oriented recipes that help you complete specific tasks.\n\n## Documents in this section\n\n- [A](a.md)\n- [B](b.md)\n\n## Related sections\n\n- [Tutorials](../tutorials/index.md)\n\n## For agents\n\nKeep this page in sync with the directory contents.\n",
+			);
+			const report = scanDocs(tempDir);
+			expect(report.classifications[0].isLandingPage).toBe(true);
+			const shortWarning = report.classifications[0].issues.find((i) =>
+				i.message.includes("very short"),
+			);
+			expect(shortWarning).toBeUndefined();
+		});
+
 		it("classifies tutorial by content when path is ambiguous", () => {
 			writeFileSync(
 				join(tempDir, "guide.md"),
@@ -259,6 +287,7 @@ describe("scanner", () => {
 							codeBlockCount: 0,
 						},
 						quadrant: "unknown",
+						isLandingPage: false,
 						confidence: 0.3,
 						reason: "test",
 						issues: [
@@ -293,7 +322,8 @@ describe("scanner", () => {
 		it("generates template for tutorial", () => {
 			const template = generateLandingTemplate("tutorial");
 			expect(template).toContain("Tutorials");
-			expect(template).toContain("In this section");
+			expect(template).toContain("Documents in this section");
+			expect(template).toContain("For agents");
 			expect(template).toContain("Teaching a child to cook");
 		});
 
