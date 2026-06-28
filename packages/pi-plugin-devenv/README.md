@@ -13,6 +13,12 @@ Auto-detects devenv projects in the current working directory and provides tools
 - **Building** — build the environment or specific attributes
 - **Maintenance** — update inputs and garbage collect
 
+## Output logs
+
+Every devenv CLI invocation writes the combined stdout and stderr to a temporary log file. The path is returned in the tool result, so the agent (or user) can read the full output on demand with the standard `read` tool — regardless of whether the command succeeded or failed.
+
+This is especially useful when a task like `check:lint` fails: the tool result shows the exit code and a stderr preview, and the agent can `read` the log path for the complete output.
+
 ## Tools
 
 | Tool | Description |

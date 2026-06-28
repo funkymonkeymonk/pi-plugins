@@ -65,9 +65,10 @@ export function registerCommands(
 							const content = msg.content;
 							const text = Array.isArray(content)
 								? (
-										content.find((c: any) => c.type === "text") as
-											| { text?: string }
-											| undefined
+										content.find(
+											(c: { type?: string; text?: string }) =>
+												c.type === "text",
+										) as { text?: string } | undefined
 									)?.text || ""
 								: content;
 							preview = text.slice(0, 60);
@@ -310,8 +311,8 @@ export function registerCommands(
 						`Created ${result.type}: ${result.name} from ${result.fromRevision.slice(0, 8)}`,
 						"info",
 					);
-				} catch (e: any) {
-					ctx.ui.notify(e.message, "error");
+				} catch (e: unknown) {
+					ctx.ui.notify(e instanceof Error ? e.message : String(e), "error");
 				}
 				return;
 			}
@@ -339,8 +340,8 @@ export function registerCommands(
 					`Created ${result.type}: ${result.name} from ${result.fromRevision.slice(0, 8)}`,
 					"info",
 				);
-			} catch (e: any) {
-				ctx.ui.notify(e.message, "error");
+			} catch (e: unknown) {
+				ctx.ui.notify(e instanceof Error ? e.message : String(e), "error");
 			}
 		},
 	});
@@ -413,8 +414,8 @@ export function registerCommands(
 						`Restored to ${cp.snapshot.revision.slice(0, 8)}`,
 						"info",
 					);
-				} catch (e: any) {
-					ctx.ui.notify(e.message, "error");
+				} catch (e: unknown) {
+					ctx.ui.notify(e instanceof Error ? e.message : String(e), "error");
 				}
 				return;
 			}
@@ -435,8 +436,8 @@ export function registerCommands(
 					`Restored to ${cp.snapshot.revision.slice(0, 8)}`,
 					"info",
 				);
-			} catch (e: any) {
-				ctx.ui.notify(e.message, "error");
+			} catch (e: unknown) {
+				ctx.ui.notify(e instanceof Error ? e.message : String(e), "error");
 			}
 		},
 	});

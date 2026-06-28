@@ -102,8 +102,11 @@ export function registerCommands(
 								}
 								component.updateRepos(getRepos(), newRepoYaks);
 								tui.requestRender();
-							} catch (e: any) {
-								ctx.ui.notify(e.message, "error");
+							} catch (e: unknown) {
+								ctx.ui.notify(
+									e instanceof Error ? e.message : String(e),
+									"error",
+								);
 							}
 						},
 					);
@@ -150,8 +153,8 @@ export function registerCommands(
 			try {
 				await yxAdd(repo, name, under);
 				ctx.ui.notify(`Added yak: ${name}`, "info");
-			} catch (e: any) {
-				ctx.ui.notify(e.message, "error");
+			} catch (e: unknown) {
+				ctx.ui.notify(e instanceof Error ? e.message : String(e), "error");
 			}
 		},
 	});
@@ -172,8 +175,8 @@ export function registerCommands(
 			try {
 				await yxStart(repo, name);
 				ctx.ui.notify(`Started: ${name}`, "info");
-			} catch (e: any) {
-				ctx.ui.notify(e.message, "error");
+			} catch (e: unknown) {
+				ctx.ui.notify(e instanceof Error ? e.message : String(e), "error");
 			}
 		},
 	});
@@ -194,8 +197,8 @@ export function registerCommands(
 			try {
 				await yxDone(repo, name);
 				ctx.ui.notify(`Done: ${name}`, "info");
-			} catch (e: any) {
-				ctx.ui.notify(e.message, "error");
+			} catch (e: unknown) {
+				ctx.ui.notify(e instanceof Error ? e.message : String(e), "error");
 			}
 		},
 	});
@@ -336,9 +339,9 @@ export function registerCommands(
 				for (const repo of repos) {
 					try {
 						await yxSync(repo.path);
-					} catch (e: any) {
+					} catch (e: unknown) {
 						ctx.ui.notify(
-							`Sync failed for ${repo.name}: ${e.message}`,
+							`Sync failed for ${repo.name}: ${e instanceof Error ? e.message : String(e)}`,
 							"error",
 						);
 					}

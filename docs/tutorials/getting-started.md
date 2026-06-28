@@ -26,7 +26,7 @@ Notice the banner lists the available repo plugins and devenv tasks.
 2. Run pi with all repo plugins merged into your local config:
 
 ```bash
-pi-all
+pi-dev
 ```
 
 3. Inside pi, list the available slash commands to confirm the plugins loaded:

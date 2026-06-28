@@ -45,6 +45,6 @@ Documents should link to related content in other quadrants:
 Run the built-in documentation review with:
 
 ```bash
-pi-docs
+PI_DEV_PLUGINS=pi-plugin-docs pi-dev
 /docs-review
 ```

@@ -1,6 +1,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
+import type { DevenvResult } from "./devenv.js";
 import {
 	devenvBuild,
 	devenvDown,
@@ -97,6 +98,43 @@ const DEVENV_GC_PARAMS = Type.Object({
 	project: PROJECT_PARAM,
 });
 
+/**
+ * Build tool content from a devenv result.
+ *
+ * On success (exit 0) returns stdout plus a reference to the temp log file.
+ * On failure includes exit code, stderr preview, and the output file path
+ * so agents can read full I/O on demand.
+ */
+export function buildContent(
+	result: DevenvResult,
+	label: string,
+): Array<{ type: "text"; text: string }> {
+	const logLine = `\n[full output: read ${result.outputFilePath}]`;
+
+	if (result.exitCode === 0) {
+		const text = result.stdout ? result.stdout + logLine : logLine.trimStart();
+		return [{ type: "text", text }];
+	}
+
+	const preview = result.stderr.trim().slice(0, 500);
+	return [
+		{
+			type: "text",
+			text:
+				`${label} failed (exit ${result.exitCode}).\n` +
+				(preview ? `stderr:\n${preview}\n` : "") +
+				`Full output (stdout + stderr): read ${result.outputFilePath}`,
+		},
+	];
+}
+
+function firstText(result: {
+	content?: Array<{ type: string; text?: string }>;
+}): string {
+	const item = result.content?.[0];
+	return item && item.type === "text" ? (item.text ?? "") : "";
+}
+
 export function resolveProject(
 	projectPath: string | undefined,
 	cwd: string,
@@ -133,32 +171,33 @@ export function registerTools(
 					});
 				}
 			}
-			const output = await devenvInfo(project);
+			const result = await devenvInfo(project);
 			return {
-				content: [{ type: "text", text: output }],
-				details: { project, output },
+				content: buildContent(result, "devenv info"),
+				details: {
+					project,
+					exitCode: result.exitCode,
+					outputFilePath: result.outputFilePath,
+				},
 			};
 		},
 		renderResult(result, { expanded }, theme, _context) {
 			const details = result.details as
-				| { project: string; output: string }
+				| { project: string; exitCode: number; outputFilePath: string }
 				| undefined;
 			if (!details) return new Text("", 0, 0);
+			const label =
+				details.exitCode === 0
+					? theme.fg("success", "✓ devenv info")
+					: theme.fg("error", `✗ devenv info (exit ${details.exitCode})`);
 			if (!expanded) {
-				const lines = details.output
-					.split("\n")
-					.filter((l) => l.startsWith("# ") || l.startsWith("- "));
-				const summary = lines.slice(0, 3).join(" ") || "devenv info";
-				return new Text(theme.fg("muted", summary), 0, 0);
+				return new Text(
+					label + theme.fg("dim", `  log: ${details.outputFilePath}`),
+					0,
+					0,
+				);
 			}
-			return new Text(
-				details.output.split("\n").slice(0, 30).join("\n") +
-					(details.output.split("\n").length > 30
-						? `\n${theme.fg("dim", "...")}`
-						: ""),
-				0,
-				0,
-			);
+			return new Text(firstText(result), 0, 0);
 		},
 	});
 
@@ -174,10 +213,14 @@ export function registerTools(
 		async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
 			const cwd = getCwd();
 			const project = resolveProject(params.project, cwd);
-			const output = await devenvTasksList(project);
+			const result = await devenvTasksList(project);
 			return {
-				content: [{ type: "text", text: output }],
-				details: { project, output },
+				content: buildContent(result, "devenv tasks list"),
+				details: {
+					project,
+					exitCode: result.exitCode,
+					outputFilePath: result.outputFilePath,
+				},
 			};
 		},
 	});
@@ -197,29 +240,41 @@ export function registerTools(
 		async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
 			const cwd = getCwd();
 			const project = resolveProject(params.project, cwd);
-			const output = await devenvTasksRun(project, params.task);
+			const result = await devenvTasksRun(project, params.task);
 			return {
-				content: [{ type: "text", text: output }],
-				details: { project, task: params.task, output },
+				content: buildContent(result, `devenv tasks run ${params.task}`),
+				details: {
+					project,
+					task: params.task,
+					exitCode: result.exitCode,
+					outputFilePath: result.outputFilePath,
+				},
 			};
 		},
 		renderResult(result, { expanded }, theme, _context) {
 			const details = result.details as
-				| { project: string; task: string; output: string }
+				| {
+						project: string;
+						task: string;
+						exitCode: number;
+						outputFilePath: string;
+				  }
 				| undefined;
 			if (!details) return new Text("", 0, 0);
 			if (!expanded) {
-				const firstLine =
-					details.output.split("\n").find((l) => l.trim()) ||
-					`Ran ${details.task}`;
+				const status =
+					details.exitCode === 0
+						? theme.fg("success", `✓ ${details.task}`)
+						: theme.fg("error", `✗ ${details.task} (exit ${details.exitCode})`);
+				const text = firstText(result) || `Ran ${details.task}`;
+				const firstLine = text.split("\n").find((l) => l.trim()) ?? "";
 				return new Text(
-					theme.fg("success", `✓ ${details.task}`) +
-						theme.fg("muted", `  ${firstLine.slice(0, 60)}`),
+					status + theme.fg("muted", `  ${firstLine.slice(0, 60)}`),
 					0,
 					0,
 				);
 			}
-			return new Text(details.output.slice(0, 3000), 0, 0);
+			return new Text(firstText(result), 0, 0);
 		},
 	});
 
@@ -232,10 +287,14 @@ export function registerTools(
 		async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
 			const cwd = getCwd();
 			const project = resolveProject(params.project, cwd);
-			const output = await devenvTest(project);
+			const result = await devenvTest(project);
 			return {
-				content: [{ type: "text", text: output }],
-				details: { project, output },
+				content: buildContent(result, "devenv test"),
+				details: {
+					project,
+					exitCode: result.exitCode,
+					outputFilePath: result.outputFilePath,
+				},
 			};
 		},
 	});
@@ -253,10 +312,14 @@ export function registerTools(
 		async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
 			const cwd = getCwd();
 			const project = resolveProject(params.project, cwd);
-			const output = await devenvBuild(project, params.attribute);
+			const result = await devenvBuild(project, params.attribute);
 			return {
-				content: [{ type: "text", text: output }],
-				details: { project, attribute: params.attribute, output },
+				content: buildContent(result, "devenv build"),
+				details: {
+					project,
+					exitCode: result.exitCode,
+					outputFilePath: result.outputFilePath,
+				},
 			};
 		},
 	});
@@ -277,10 +340,14 @@ export function registerTools(
 			const cwd = getCwd();
 			const project = resolveProject(params.project, cwd);
 			const detached = params.detached ?? true;
-			const output = await devenvUp(project, detached);
+			const result = await devenvUp(project, detached);
 			return {
-				content: [{ type: "text", text: output }],
-				details: { project, detached, output },
+				content: buildContent(result, "devenv up"),
+				details: {
+					project,
+					exitCode: result.exitCode,
+					outputFilePath: result.outputFilePath,
+				},
 			};
 		},
 	});
@@ -294,10 +361,14 @@ export function registerTools(
 		async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
 			const cwd = getCwd();
 			const project = resolveProject(params.project, cwd);
-			const output = await devenvDown(project);
+			const result = await devenvDown(project);
 			return {
-				content: [{ type: "text", text: output }],
-				details: { project, output },
+				content: buildContent(result, "devenv down"),
+				details: {
+					project,
+					exitCode: result.exitCode,
+					outputFilePath: result.outputFilePath,
+				},
 			};
 		},
 	});
@@ -311,10 +382,14 @@ export function registerTools(
 		async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
 			const cwd = getCwd();
 			const project = resolveProject(params.project, cwd);
-			const output = await devenvProcessesList(project);
+			const result = await devenvProcessesList(project);
 			return {
-				content: [{ type: "text", text: output }],
-				details: { project, output },
+				content: buildContent(result, "devenv processes list"),
+				details: {
+					project,
+					exitCode: result.exitCode,
+					outputFilePath: result.outputFilePath,
+				},
 			};
 		},
 	});
@@ -328,10 +403,15 @@ export function registerTools(
 		async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
 			const cwd = getCwd();
 			const project = resolveProject(params.project, cwd);
-			const output = await devenvProcessesStart(project, params.name);
+			const result = await devenvProcessesStart(project, params.name);
 			return {
-				content: [{ type: "text", text: output }],
-				details: { project, name: params.name, output },
+				content: buildContent(result, "devenv processes start"),
+				details: {
+					project,
+					name: params.name,
+					exitCode: result.exitCode,
+					outputFilePath: result.outputFilePath,
+				},
 			};
 		},
 	});
@@ -345,10 +425,15 @@ export function registerTools(
 		async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
 			const cwd = getCwd();
 			const project = resolveProject(params.project, cwd);
-			const output = await devenvProcessesStop(project, params.name);
+			const result = await devenvProcessesStop(project, params.name);
 			return {
-				content: [{ type: "text", text: output }],
-				details: { project, name: params.name, output },
+				content: buildContent(result, "devenv processes stop"),
+				details: {
+					project,
+					name: params.name,
+					exitCode: result.exitCode,
+					outputFilePath: result.outputFilePath,
+				},
 			};
 		},
 	});
@@ -362,10 +447,15 @@ export function registerTools(
 		async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
 			const cwd = getCwd();
 			const project = resolveProject(params.project, cwd);
-			const output = await devenvProcessesRestart(project, params.name);
+			const result = await devenvProcessesRestart(project, params.name);
 			return {
-				content: [{ type: "text", text: output }],
-				details: { project, name: params.name, output },
+				content: buildContent(result, "devenv processes restart"),
+				details: {
+					project,
+					name: params.name,
+					exitCode: result.exitCode,
+					outputFilePath: result.outputFilePath,
+				},
 			};
 		},
 	});
@@ -379,10 +469,15 @@ export function registerTools(
 		async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
 			const cwd = getCwd();
 			const project = resolveProject(params.project, cwd);
-			const output = await devenvProcessesLogs(project, params.name);
+			const result = await devenvProcessesLogs(project, params.name);
 			return {
-				content: [{ type: "text", text: output }],
-				details: { project, name: params.name, output },
+				content: buildContent(result, "devenv processes logs"),
+				details: {
+					project,
+					name: params.name,
+					exitCode: result.exitCode,
+					outputFilePath: result.outputFilePath,
+				},
 			};
 		},
 	});
@@ -396,10 +491,14 @@ export function registerTools(
 		async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
 			const cwd = getCwd();
 			const project = resolveProject(params.project, cwd);
-			const output = await devenvUpdate(project);
+			const result = await devenvUpdate(project);
 			return {
-				content: [{ type: "text", text: output }],
-				details: { project, output },
+				content: buildContent(result, "devenv update"),
+				details: {
+					project,
+					exitCode: result.exitCode,
+					outputFilePath: result.outputFilePath,
+				},
 			};
 		},
 	});
@@ -413,10 +512,14 @@ export function registerTools(
 		async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
 			const cwd = getCwd();
 			const project = resolveProject(params.project, cwd);
-			const output = await devenvGc(project);
+			const result = await devenvGc(project);
 			return {
-				content: [{ type: "text", text: output }],
-				details: { project, output },
+				content: buildContent(result, "devenv gc"),
+				details: {
+					project,
+					exitCode: result.exitCode,
+					outputFilePath: result.outputFilePath,
+				},
 			};
 		},
 	});

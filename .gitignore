@@ -13,4 +13,7 @@ dist/
 # Coverage reports
 coverage/
 
+# Local pi dev config
+.pi/
+
 

@@ -16,6 +16,7 @@
 			"./packages/pi-plugin-op/src/index.ts",
 			"./packages/pi-plugin-repos/src/index.ts",
 			"./packages/pi-plugin-sessions/src/index.ts",
+			"./packages/pi-plugin-specs/src/index.ts",
 			"./packages/pi-plugin-yaks/src/index.ts"
 		],
 		"skills": [

@@ -1,4 +1,7 @@
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type {
+	ExtensionAPI,
+	ExtensionCommandContext,
+} from "@earendil-works/pi-coding-agent";
 import {
 	Container,
 	Key,
@@ -82,14 +85,21 @@ export function registerCommands(
 			let tasks: TaskInfo[];
 			let descriptions: Map<string, string>;
 			try {
-				const [listOutput, infoOutput] = await Promise.all([
+				const [listResult, infoResult] = await Promise.all([
 					devenvTasksList(projectPath),
-					devenvInfo(projectPath).catch(() => ""),
+					devenvInfo(projectPath).catch(() => ({
+						exitCode: -1,
+						stdout: "",
+						stderr: "",
+						outputFilePath: "",
+					})),
 				]);
-				tasks = parseTasks(listOutput);
-				descriptions = parseTaskDescriptions(infoOutput);
-			} catch (e: any) {
-				ctx.ui.notify(`Failed to list tasks: ${e.message}`, "error");
+				tasks = parseTasks(listResult.stdout);
+				descriptions = parseTaskDescriptions(
+					infoResult.exitCode === 0 ? infoResult.stdout : "",
+				);
+			} catch (e: unknown) {
+				ctx.ui.notify(`Failed to list tasks: ${(e as Error).message}`, "error");
 				return;
 			}
 
@@ -212,7 +222,7 @@ export function registerCommands(
 
 async function runTask(
 	pi: ExtensionAPI,
-	ctx: any,
+	ctx: ExtensionCommandContext,
 	projectPath: string,
 	taskName: string,
 	excludeFromContext: boolean,
@@ -220,16 +230,19 @@ async function runTask(
 	if (excludeFromContext) {
 		// Silent mode — run directly, don't show full output
 		ctx.ui.notify(`Running: ${taskName}…`, "info");
-		try {
-			const output = await devenvTasksRun(projectPath, taskName);
-			const lastLine =
-				output
-					.split("\n")
-					.filter((l: string) => l.trim())
-					.pop() || "done";
-			ctx.ui.notify(`✓ ${taskName}: ${lastLine.slice(0, 80)}`, "success");
-		} catch (e: any) {
-			ctx.ui.notify(`✗ ${taskName}: ${e.message}`, "error");
+		const result = await devenvTasksRun(projectPath, taskName);
+		const lastLine =
+			result.stdout
+				.split("\n")
+				.filter((l) => l.trim())
+				.pop() || "done";
+		if (result.exitCode === 0) {
+			ctx.ui.notify(`✓ ${taskName}: ${lastLine.slice(0, 80)}`, "info");
+		} else {
+			ctx.ui.notify(
+				`✗ ${taskName}: exit ${result.exitCode}. See ${result.outputFilePath}`,
+				"error",
+			);
 		}
 		return;
 	}

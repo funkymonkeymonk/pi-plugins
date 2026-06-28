@@ -9,7 +9,7 @@ In this tutorial you will review a documentation directory for Diátaxis complet
 2. Start pi with the plugin:
 
 ```bash
-pi-docs
+PI_DEV_PLUGINS=pi-plugin-docs pi-dev
 ```
 
 3. Run the review:

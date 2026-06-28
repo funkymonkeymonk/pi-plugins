@@ -19,10 +19,14 @@ function runCommand(cwd: string, command: string, args: string[]): string {
 			stdio: ["pipe", "pipe", "pipe"],
 			timeout: 10000,
 		}).trim();
-	} catch (err: any) {
-		const stderr = err.stderr?.toString() || "";
+	} catch (err: unknown) {
+		const stderr =
+			err && typeof err === "object" && "stderr" in err
+				? String((err as Record<string, unknown>).stderr)
+				: "";
+		const message = err instanceof Error ? err.message : String(err);
 		throw new VcsError(
-			`${command} ${args.join(" ")} failed: ${stderr || err.message}`,
+			`${command} ${args.join(" ")} failed: ${stderr || message}`,
 			`${command} ${args.join(" ")}`,
 			cwd,
 		);

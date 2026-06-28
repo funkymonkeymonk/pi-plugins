@@ -31,3 +31,20 @@ export interface DevenvProcess {
 	status: "running" | "stopped" | "waiting" | "error" | string;
 	pid?: number;
 }
+
+/**
+ * Unified result returned by every devenv helper.
+ *
+ * All helpers write stdout+stderr to a temp file so callers — including
+ * agents that called an upstream tool — can inspect full I/O on demand,
+ * regardless of exit code.  The path lives in the tool `.details` payload
+ * and is safe to read with the built-in `read` tool.
+ */
+export interface DevenvResult {
+	/** Non-zero when the process exited with an error */
+	exitCode: number;
+	stdout: string;
+	stderr: string;
+	/** Path to a temp log file containing the combined output of the command. */
+	outputFilePath: string;
+}

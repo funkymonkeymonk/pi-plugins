@@ -1,0 +1,5 @@
+{
+	"extensions": [
+		"./packages/pi-plugin-specs/src/index.ts"
+	]
+}

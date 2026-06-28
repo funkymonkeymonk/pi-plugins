@@ -30,11 +30,10 @@ pi -e ./packages/pi-plugin-yaks/src/index.ts
 Or use the devenv scripts:
 
 ```bash
-pi-all        # pi with all repo plugins
-pi-yaks       # pi with only pi-plugin-yaks
-pi-sessions   # pi with only pi-plugin-sessions
-pi-docs       # pi with only pi-plugin-docs
-pi-devenv     # pi with only pi-plugin-devenv
+pi-dev                        # pi with all repo plugins
+PI_DEV_PLUGINS=pi-plugin-yaks pi-dev   # pi with one plugin only
+PI_DEV_PLUGINS="pi-plugin-yaks,pi-plugin-docs" pi-dev   # pi with multiple
+pi-dev-ext pi-plugin-yaks     # pi with a single extension directly
 ```
 
 ### Running tests

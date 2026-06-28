@@ -1,3 +1,4 @@
+import { execSync } from "node:child_process";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
@@ -60,7 +61,6 @@ export function resolveDocsDir(cwd: string, docsDir?: string): string {
 }
 
 function getVcsChanges(cwd: string, branch: string): string {
-	const { execSync } = require("node:child_process");
 	try {
 		return execSync(`jj diff --from ${branch} --to @ --stat`, {
 			cwd,

@@ -28,7 +28,7 @@ This guide shows you how to add a new plugin package to the monorepo so it is bu
 ## Verification
 
 - `devenv tasks run check:all` passes.
-- `pi-all` loads the plugin and its commands/tools are visible.
+- `pi-dev` loads the plugin and its commands/tools are visible.
 
 ## See also
 

@@ -47,6 +47,6 @@ The `pi-plugin-docs` package includes `/docs-review`, which scans documentation 
 Run it after reorganizing docs:
 
 ```bash
-pi-docs
+PI_DEV_PLUGINS=pi-plugin-docs pi-dev
 /docs-review
 ```

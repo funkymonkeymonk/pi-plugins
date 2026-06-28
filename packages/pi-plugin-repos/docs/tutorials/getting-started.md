@@ -7,7 +7,7 @@ In this tutorial you will add your first repository to the multi-repo context an
 1. Start pi with the plugin loaded:
 
 ```bash
-pi-repos
+PI_DEV_PLUGINS=pi-plugin-repos pi-dev
 ```
 
 2. Add the current directory to the context:

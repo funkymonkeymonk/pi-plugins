@@ -8,16 +8,17 @@ Scripts are available inside the `devenv shell`.
 
 | Script | Purpose |
 |--------|---------|
-| `pi-all` | Run pi with all repo plugins merged into local config. |
-| `pi-yaks` | Run pi with only `pi-plugin-yaks`. |
-| `pi-sessions` | Run pi with only `pi-plugin-sessions`. |
-| `pi-docs` | Run pi with only `pi-plugin-docs`. |
-| `pi-devenv` | Run pi with only `pi-plugin-devenv`. |
-| `pi-op` | Run pi with only `pi-plugin-op`. |
-| `pi-dev` | Low-level: run pi with merged dev config. |
-| `pi-dev-ext <name>` | Run pi with a single repo extension directly. |
+| `pi-dev` | Run pi with repo plugins merged into local config (all by default). |
+| `pi-dev-ext <name>` | Run pi with a single repo extension directly (no config merge). |
 | `pi-dev-setup` | Rebuild the merged `.devenv/pi-agent` directory. |
-| `tc` | Typecheck all packages. |
+
+Use the `PI_DEV_PLUGINS` environment variable to filter which plugins load:
+
+```bash
+pi-dev                                    # all repo plugins
+PI_DEV_PLUGINS=pi-plugin-yaks pi-dev      # one plugin only
+PI_DEV_PLUGINS="pi-plugin-yaks,pi-plugin-docs" pi-dev   # multiple plugins
+```
 
 ## Devenv tasks
 
@@ -27,12 +28,7 @@ Scripts are available inside the `devenv shell`.
 | `check:test` | Run unit tests across all packages. |
 | `check:coverage` | Run tests with coverage thresholds. |
 | `check:all` | Run lint, typecheck, coverage, and build. |
-| `pi:dev` | Launch pi with all plugins. |
-| `pi:dev-yaks` | Launch pi with `pi-plugin-yaks`. |
-| `pi:dev-sessions` | Launch pi with `pi-plugin-sessions`. |
-| `pi:dev-docs` | Launch pi with `pi-plugin-docs`. |
-| `pi:dev-devenv` | Launch pi with `pi-plugin-devenv`. |
-| `pi:dev-op` | Launch pi with `pi-plugin-op`. |
+| `pi:dev` | Launch pi with repo plugins merged into local config. |
 | `pi:clean` | Remove the merged `.devenv/pi-agent` directory. |
 
 ## npm scripts

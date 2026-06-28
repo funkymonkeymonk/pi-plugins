@@ -7,7 +7,7 @@ This repository is a monorepo of pi coding-agent plugins. All plugins share tool
 - **Shared tooling**: One Biome config, one Vitest config, one Dagger CI pipeline.
 - **Cross-plugin development**: Changes that affect multiple plugins stay in a single PR.
 - **Consistent release process**: Changesets version and publish packages together.
-- **Easier local testing**: `pi-all` merges every repo plugin into a single pi instance.
+- **Easier local testing**: `pi-dev` merges every repo plugin into a single pi instance.
 
 ## Workspace layout
 
