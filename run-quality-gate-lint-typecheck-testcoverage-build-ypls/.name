@@ -1,0 +1,1 @@
+Run quality gate (lint, typecheck, test:coverage, build)
